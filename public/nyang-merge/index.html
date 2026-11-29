@@ -35,6 +35,8 @@
   :root{
     --bg:#fbf3e6; --panel:#fff8ec; --fg:#4a3326; --muted:#a58b6f;
     --accent:#ef7d57; --accent-2:#f4b942; --line:#ead6b6; --shadow:rgba(120,80,40,.18);
+    /* 화폐 숫자만 쓰는 색. 밝은 테마에서는 --accent-2(1.68:1)가 너무 옅어 금화 그림과 같은 톤의 짙은 금으로 내린다 */
+    --gold-ink:#946709;
     --font-display:'Jua', system-ui, sans-serif;
     --font-body:system-ui,-apple-system,'Segoe UI',sans-serif;
     /* 놀이판 비율 — 폰에서 판을 세로로 늘릴 때 JS가 함께 갱신한다 */
@@ -44,11 +46,13 @@
   @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
     --bg:#241c15; --panel:#302519; --fg:#f2e7d6; --muted:#b39c82;
     --accent:#ef7d57; --accent-2:#f4b942; --line:#473726; --shadow:rgba(0,0,0,.35);
+    --gold-ink:#f4b942;
     color-scheme:dark;
   }}
   :root[data-theme="dark"]{
     --bg:#241c15; --panel:#302519; --fg:#f2e7d6; --muted:#b39c82;
     --accent:#ef7d57; --accent-2:#f4b942; --line:#473726; --shadow:rgba(0,0,0,.35);
+    --gold-ink:#f4b942;
     color-scheme:dark;
   }
   html{ -webkit-text-size-adjust:100%; }
@@ -78,6 +82,15 @@
   .score-card .lbl{ font-size:.58rem; font-weight:700; letter-spacing:1.5px; color:var(--muted);}
   .score-card .val{ font-family:var(--font-display); font-size:1.4rem; line-height:1.05; font-variant-numeric:tabular-nums; color:var(--fg);}
   .score-card.best .val{ color:var(--accent-2);}
+  /* 골드 카드 = 지갑이자 상점 문. 금화 그림은 테마와 무관하게 같은 색(음각)이다 */
+  button.score-card{ font:inherit; cursor:pointer; text-align:right;}
+  .score-card.gold{ min-width:0;}
+  .score-card.gold .val{ display:flex; align-items:center; justify-content:flex-end; gap:4px; color:var(--gold-ink);}
+  /* 플레이 중에는 상점을 못 연다 — 지갑 숫자는 그대로 두고 테두리를 점선으로, 🛍 표시를 흐리게 한다.
+     누르면 잠긴 이유를 한 줄 띄워 준다(폰에는 title 툴팁이 없다) */
+  button.score-card.locked{ cursor:default; border-style:dashed;}
+  button.score-card.locked .sh{ opacity:.3;}
+  svg.pawcoin{ display:block; flex:0 0 auto;}
 
   .stage{ position:relative; display:flex; justify-content:center; width:100%; flex:0 1 auto;}
   .board{ position:relative; width:min(100%, calc((100vh - 298px) * var(--arw)), 586px); aspect-ratio:var(--ar); height:auto;
@@ -97,6 +110,7 @@
     border-radius:12px; background:rgba(255,248,236,.96); color:#4a3326;}
   .over .reg button{ flex:0 0 auto; white-space:nowrap;}
   .over .regmsg{ font-size:.85rem; min-height:1.25em; color:var(--accent-2); font-weight:700;}
+  .over .obtns{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
   .over .regmsg.bad{ color:#ffd0c4;}
 
   .controls{ width:100%; display:flex; align-items:center; gap:10px; flex-wrap:wrap; row-gap:8px;}
@@ -204,13 +218,26 @@
     .chain .cell.goal canvas{ width:32px; height:32px;}
     .brand{ font-size:1.2rem;}
     .brand small{ display:none;}
-    .score-card{ padding:4px 10px; min-width:64px;}
+    /* 카드가 셋(점수·최고·골드)이라 폰에서는 바짝 줄여야 한 줄에 들어간다 */
+    .scores{ gap:5px;}
+    .score-card{ padding:4px 6px; min-width:50px;}
     .score-card .val{ font-size:1.2rem;}
+    .score-card.gold .val{ font-size:1.05rem;}
     .controls{ gap:6px;}
     button.icon, button.item{ width:40px; height:40px;}
     .minis button.icon{ width:38px; height:38px;}
     .next canvas{ width:36px; height:36px;}
     .next{ padding:4px 8px 4px 6px;}
+  }
+
+  /* 320px대 폰: 최고 25만·골드 네 자리·점수 여섯 자리가 겹치면 카드 셋이 두 줄로 접혔다.
+     접히면 그만큼 놀이판이 깎이므로 여기서만 글자를 한 단 더 줄인다 */
+  @media (max-width:340px){
+    .brand{ font-size:.95rem;}
+    .score-card{ padding:4px 5px; min-width:46px;}
+    .score-card .lbl{ font-size:.54rem; letter-spacing:1px;}
+    .score-card .val{ font-size:1.05rem;}
+    .score-card.gold .val{ font-size:.95rem;}
   }
 
   /* 가로로 돌린 폰: 폭은 넓은데 높이가 없다. 세로 폰과 같은 축소 규칙을 되살린다.
@@ -291,6 +318,42 @@
   .rk-status{ font-size:.78rem; color:var(--muted); margin:8px 0 0; text-align:center;}
   .rk-close{ margin-top:12px; width:100%;}
 
+  /* 상점 — 게임오버 창과 판 시작 전에만 열린다 */
+  /* 가로로 돌린 폰에서는 카드가 화면보다 길어진다. 아이템 줄만 스크롤하고 머리글·닫기는 고정한다 */
+  .shopcard{ display:flex; flex-direction:column; overflow:hidden;}
+  .shopcard .shop-rows{ flex:1 1 auto; min-height:0; overflow:auto;}
+  .shopcard .shop-hd{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 4px;}
+  .shopcard .shop-hd h3{ margin:0;}
+  .shop-gold{ display:flex; align-items:center; gap:5px; background:var(--bg); border:1px solid var(--line);
+    border-radius:999px; padding:5px 11px; font-family:var(--font-display); font-size:1.1rem; color:var(--gold-ink);}
+  .shop-tip{ font-size:.76rem; color:var(--muted); margin:0 0 10px; line-height:1.5;}
+  .shop-rows{ display:flex; flex-direction:column; gap:8px;}
+  .shop-row{ display:flex; align-items:center; gap:8px; background:var(--bg); border:1px solid var(--line);
+    border-radius:14px; padding:8px 10px;}
+  .shop-row .ic{ font-size:1.4rem; flex:0 0 auto; width:28px; text-align:center;}
+  .shop-row .tx{ flex:1; min-width:0;}
+  .shop-row .nm{ font-family:var(--font-display); font-size:1rem; line-height:1.2;}
+  .shop-row .ds{ font-size:.71rem; color:var(--muted); line-height:1.35;}
+  .shop-row .bw{ flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px;}
+  .shop-row .pr{ display:flex; align-items:center; gap:3px; font-weight:800; font-size:.84rem;
+    color:var(--gold-ink); font-variant-numeric:tabular-nums;}
+  .shop-row .hv{ font-size:.66rem; color:var(--muted);}
+  button.buy{ font-family:var(--font-display); font-size:.9rem; color:#fff; background:var(--accent);
+    border:none; border-radius:11px; padding:6px 12px; min-height:44px; box-shadow:0 2px 0 #c75a38; cursor:pointer;}
+  button.buy:active{ transform:translateY(2px); box-shadow:0 1px 0 #c75a38;}
+  button.buy:disabled{ opacity:.4; box-shadow:none; cursor:default; transform:none;}
+  .shop-msg{ font-size:.8rem; font-weight:700; color:var(--accent-2); min-height:1.2em; margin:10px 0 0; text-align:center;}
+  .shop-msg.bad{ color:#e05a40;}
+  @media (max-width:380px){
+    /* 320px대에서는 게임오버 창이 판보다 길어져 제목 윗줄과 다시하기 버튼이 잘렸다 */
+    .over{ gap:8px; padding:12px;}
+    .over h2{ font-size:1.4rem;}
+    .shop-row{ gap:6px; padding:7px 8px;}
+    .shop-row .ic{ width:22px; font-size:1.25rem;}
+    .shop-row .ds{ font-size:.67rem;}
+    button.buy{ padding:6px 9px; font-size:.86rem;}
+  }
+
 </style>
 
 <div class="wrap">
@@ -306,7 +369,10 @@
           <button class="btn" id="regBtn">🏆 등록</button>
         </div>
         <div class="regmsg" id="regMsg"></div>
-        <button class="btn" id="retry">🐾 다시하기</button>
+        <div class="obtns">
+          <button class="btn ghost" id="overShop" title="모은 금화로 아이템 사기">🛍 상점</button>
+          <button class="btn" id="retry">🐾 다시하기</button>
+        </div>
       </div>
     </div>
   </div>
@@ -317,6 +383,7 @@
     <div class="scores">
       <div class="score-card"><div class="lbl">점수</div><div class="val" id="score">0</div></div>
       <div class="score-card best"><div class="lbl">최고</div><div class="val" id="best">0</div></div>
+      <button class="score-card gold" id="shopBtn" title="상점" aria-label="골드와 상점 열기"><div class="lbl"><span class="sh">🛍</span> 골드</div><div class="val"><svg class="pawcoin" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98f14" stroke="#9c6c08" stroke-width="1.6"/><g fill="#fbe08a"><ellipse cx="12" cy="14.6" rx="4.3" ry="3.3"/><ellipse cx="8.1" cy="10.4" rx="1.5" ry="1.9" transform="rotate(-18 8.1 10.4)"/><ellipse cx="10.8" cy="8.6" rx="1.5" ry="2"/><ellipse cx="13.9" cy="8.7" rx="1.5" ry="2"/><ellipse cx="16.3" cy="10.6" rx="1.5" ry="1.9" transform="rotate(18 16.3 10.6)"/></g></svg><span id="goldNum">0</span></div></button>
     </div>
   </div>
 
@@ -379,6 +446,19 @@
       <button class="btn ghost" id="subCancel">취소</button>
       <button class="btn" id="subGo">등록하고 새 판</button>
     </div>
+  </div>
+</div>
+
+<div class="rankwrap" id="shopWrap" hidden>
+  <div class="rankcard shopcard">
+    <div class="shop-hd">
+      <h3>🛍 발바닥 상점</h3>
+      <div class="shop-gold"><svg class="pawcoin" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98f14" stroke="#9c6c08" stroke-width="1.6"/><circle cx="8.6" cy="8.2" r="2.2" fill="rgba(255,255,255,.3)"/><g fill="#fbe08a"><ellipse cx="12" cy="14.6" rx="4.3" ry="3.3"/><ellipse cx="8.1" cy="10.4" rx="1.5" ry="1.9" transform="rotate(-18 8.1 10.4)"/><ellipse cx="10.8" cy="8.6" rx="1.5" ry="2"/><ellipse cx="13.9" cy="8.7" rx="1.5" ry="2"/><ellipse cx="16.3" cy="10.6" rx="1.5" ry="1.9" transform="rotate(18 16.3 10.6)"/></g></svg><span id="shopGold">0</span></div>
+    </div>
+    <p class="shop-tip" id="shopTip" hidden>합쳐서 모은 금화로 아이템을 살 수 있어요. 산 아이템은 다음 판에도 그대로 남아요.</p>
+    <div class="shop-rows" id="shopRows"></div>
+    <p class="shop-msg" id="shopMsg"></p>
+    <button class="btn rk-close" id="shopClose">닫기</button>
   </div>
 </div>
 
@@ -542,6 +622,25 @@
     ctx.fillStyle='#ef6b6b'; ctx.beginPath(); ctx.arc(0,cy+h*0.4,r*0.07,0,7); ctx.fill();
   }
 
+  // ---- 발바닥 금화(음각) — 젤리 아케이드 공용 화폐 모양. 화면의 모든 골드 표시가 이 그림을 쓴다 ----
+  // 짙은 금 바탕에 밝은 금 발바닥을 찍는다. 작은 크기에서 발바닥 형태가 가장 또렷하게 남는 조합이다.
+  // (x,y) 가운데, r 은 반지름. 테마와 무관하게 같은 색 — 화폐는 어디서나 같은 그림이어야 한다.
+  function drawPawCoin(ctx, x, y, r){
+    ctx.save(); ctx.translate(x, y); ctx.scale(r / 12, r / 12);
+    ctx.fillStyle='#c98f14'; ctx.strokeStyle='#9c6c08'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill(); ctx.stroke();
+    if(r>=9){                                  // 16px 이하에서는 빛 한 점을 뺀다(뭉개져서 지저분해진다)
+      ctx.fillStyle='rgba(255,255,255,.3)';
+      ctx.beginPath(); ctx.arc(-3.4, -3.8, 2.2, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle='#fbe08a';
+    var pads=[[0,2.6,4.3,3.3,0],[-3.9,-1.6,1.5,1.9,-18],[-1.2,-3.4,1.5,2,0],[1.9,-3.3,1.5,2,0],[4.3,-1.4,1.5,1.9,18]];
+    for(var i=0;i<pads.length;i++){ var p=pads[i];
+      ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(p[4]*Math.PI/180);
+      ctx.beginPath(); ctx.ellipse(0, 0, p[2], p[3], 0, 0, 7); ctx.fill(); ctx.restore(); }
+    ctx.restore();
+  }
+
   // ---- 캔버스 / 반응형 ----
   var cv=document.getElementById('game'), ctx=cv.getContext('2d');
   var W=400, H=560, dpr=1;
@@ -688,9 +787,58 @@
   function scoreMult(){ return (combo>1?comboMult():1) * (fever?1.5:1); }
   try{ best=parseInt(localStorage.getItem('nyang_best')||'0',10)||0; }catch(e){}
   // 아이템: 이미 떨어진 냥이에 낮은 확률로 🎁가 붙고, 그 냥이를 '합치면' 획득 (파밍)
+  // 상점에서 사기도 한다. 사 둔 아이템이 판 사이에 사라지면 안 되므로 nyang_items 에 따로 저장한다.
+  // (nyang_save 는 게임오버 때 지워지므로 아이템 금고로 쓸 수 없다.)
   var items={remove:0,swap:0,promote:0}, useMode=null, swapFirst=null;
+  var itemsStored=false;
+  try{
+    var _it=JSON.parse(localStorage.getItem('nyang_items')||'null');
+    if(_it){ items.remove=Math.max(0,_it.remove|0); items.swap=Math.max(0,_it.swap|0); items.promote=Math.max(0,_it.promote|0); itemsStored=true; }
+  }catch(e){}
+  function itemsSave(){ try{ localStorage.setItem('nyang_items', JSON.stringify(items)); }catch(e){} }
   var GIFT_NAME={remove:'제거',swap:'교환',promote:'승급'}, GIFT_ICON={remove:'🧹',swap:'🔄',promote:'⭐'};
   var GIFT_DESC={remove:'고양이 하나를 없애요', swap:'두 고양이의 자리를 바꿔요', promote:'고양이를 한 단계 올려요'};
+
+  // ---- 골드(발바닥 금화) ----
+  // 합쳐서 '만들어진 냥이의 단계'만큼 받는다. 낮은 단계가 0 인 이유: 전부 1골드씩 주면
+  // '작은 거 많이 합치기'가 최적이 되어 게임 목표(높이 키우기)와 돈벌이가 서로 반대로 간다.
+  var GOLD_BY_TIER=[0,0,0,0,1,2,3,5,8,12];   // 칸 번호 = 만들어진 냥이의 단계
+  var GOLD_START=50;                          // 처음 켠 사람에게 한 번만 주는 시작 지원금
+  var gold=0;
+  try{ gold=Math.max(0, parseInt(localStorage.getItem('nyang_gold')||'0',10)||0); }catch(e){}
+  function goldSave(){ try{ localStorage.setItem('nyang_gold', String(gold)); }catch(e){} }
+  var $goldNum=document.getElementById('goldNum');
+  function goldUI(){ if($goldNum) $goldNum.textContent=fmt(gold); if(shopOpen) renderShop(); }
+  function addGold(n){ gold=Math.max(0, gold+n); goldSave(); goldUI(); }
+  try{
+    if(!localStorage.getItem('nyang_gold_init')){
+      gold+=GOLD_START; goldSave();                       // 잔액을 먼저 저장하고
+      localStorage.setItem('nyang_gold_init','1');        // 그 다음에 '줬다' 표시 — 중간에 끊기면 다시 주는 쪽이 낫다
+    }
+  }catch(e){ gold+=GOLD_START; }               // 저장을 못 쓰는 브라우저면 이번 판만 지원금
+  goldUI();
+  // 같은 저장소를 두 탭이 함께 쓰면, 한쪽이 산 것을 다른 쪽이 옛 값으로 덮어쓴다.
+  // 다른 탭의 변경을 받아서 메모리를 맞춘다(쓰기는 안 한다 — 같은 값을 다시 쓰면 그만이다).
+  window.addEventListener('storage', function(e){
+    if(!e || !e.key) return;
+    if(e.key==='nyang_gold'){
+      gold=Math.max(0, parseInt(e.newValue||'0',10)||0);
+      goldUI();
+    }else if(e.key==='nyang_items'){
+      var v=null; try{ v=JSON.parse(e.newValue||'null'); }catch(err){}
+      if(!v) return;
+      items.remove=Math.max(0,v.remove|0); items.swap=Math.max(0,v.swap|0); items.promote=Math.max(0,v.promote|0);
+      updateItemUI();
+    }
+  });
+  // 한 번만 보여 주는 안내들 (키 하나에 모아 둔다)
+  var tips={};
+  try{ tips=JSON.parse(localStorage.getItem('nyang_tip')||'{}')||{}; }catch(e){}
+  function tipOnce(k){
+    if(tips[k]) return false;
+    tips[k]=1; try{ localStorage.setItem('nyang_tip', JSON.stringify(tips)); }catch(e){}
+    return true;
+  }
   function rndTier(){ var w=[7,5,3,1], tot=16, x=Math.random()*tot, a=0; for(var i=0;i<w.length;i++){ a+=w[i]; if(x<a) return i; } return 0; }
 
   var $score=document.getElementById('score'), $best=document.getElementById('best');
@@ -715,8 +863,9 @@
 
   // ---- 냥이 충전(스태미나): 최대 3000, 10분마다 1개씩 회복 ----
   // 매일 초기화하지 않는다. 쓰면 그만큼 줄고, 쓴 순간부터 10분에 1개씩 3000 한도까지 돌아온다.
-  // 3000은 밸런스가 아니라 어뷰징 천장이다. 잔량이 STAM_LOW 이하로 내려가야 충전 연출이 보인다.
-  var STAM_MAX=3000, STAM_MS=600000, STAM_LOW=300;
+  // 2000은 밸런스가 아니라 어뷰징 천장이다(한 판에 200~300번 떨구니 7~10판). 잔량이 STAM_LOW 이하로 내려가야 충전 연출이 보인다.
+  // 11-29: 천장을 3000→2000 으로 낮추고 회복을 10분→5분(하루 288)으로 당겼다. 평범한 플레이는 안 막고 어뷰징만 막는 쪽.
+  var STAM_MAX=2000, STAM_MS=300000, STAM_LOW=300;
   var stam={n:STAM_MAX, t:0};
   try{
     var _sv=JSON.parse(localStorage.getItem('nyang_stam')||'null');
@@ -784,6 +933,7 @@
       }
       var r=TIERS[cur].r; var px=Math.max(r+2, Math.min(W-r-2, x));
       playStarted=true;
+      if(roundFresh){ roundFresh=false; closeShop(); updateShopBtn(); }   // 판이 시작되면 상점을 닫아 둔다
       var wasFull=(stam.n>=STAM_MAX);
       stam.n--;
       if(wasFull) stam.t=Date.now();                   // 가득 찬 상태에서 처음 썼다 → 지금부터 10분
@@ -798,7 +948,8 @@
   }
 
   // ---- 아이템 파밍: 낮은 확률로 보드의 냥이에 🎁 부여(동시 최대 2개) ----
-  var GIFT_RATE=0.01;            // 냥이를 떨굴 때마다 1% (피버 중에는 2배)
+  // 아이템은 이제 주로 상점에서 사 쓴다. 선물은 가끔 운 좋은 순간으로만 남긴다.
+  var GIFT_RATE=0.0025;          // 냥이를 떨굴 때마다 0.25% (피버 중에는 2배)
   var GIFT_KINDS=['remove','swap','promote'];
   function maybeGift(justDropped){
     if(Math.random() >= GIFT_RATE*(fever?2:1)) return;
@@ -814,12 +965,26 @@
     floaters.push({x:c.position.x, y:c.position.y-c.circleRadius-12, t:0, txt:'🎁', big:true, gold:true});
     beep(760,0.07);
   }
+  // 합쳐서 만들어진 냥이 단계만큼 금화를 준다. 피버 중에는 2배.
+  // 0골드 단계(아깽이~삼색)에는 아무것도 띄우지 않는다 — 화면이 지저분해진다.
+  function earnGold(tierCreated, fx, fy){
+    var g=(GOLD_BY_TIER[tierCreated]||0)*(fever?2:1);
+    if(g<=0) return;
+    addGold(g);
+    floaters.push({x:fx, y:fy, t:0, txt:'+'+g, big:false, gold:true, coin:true});
+    if(tipOnce('gold')){
+      floaters.push({x:W/2, y:camY+H*0.52, t:0, txt:'금화는 판이 끝나도 남아요 · 상점에서 아이템으로', big:false, gold:true});
+      beep(1180,0.07);
+    }
+  }
   function awardGift(g){
     items[g]=(items[g]||0)+1; updateItemUI(); saveSoon();
     floaters.push({x:W/2, y:camY+H*0.45, t:0, txt:GIFT_ICON[g]+' '+GIFT_NAME[g]+' 획득!', big:true, gold:true});
     beep(980,0.09);
   }
   function updateItemUI(){
+    itemsSave();                // 아이템 개수가 바뀌는 모든 길목이 여기를 지난다
+    if(shopOpen) renderShop();
     var ids={remove:'it-remove',swap:'it-swap',promote:'it-promote'};
     for(var k in ids){ var el=document.getElementById(ids[k]);
       document.getElementById('c-'+k).textContent=items[k];
@@ -909,6 +1074,9 @@
         discover(t+1,false);
         var pts=Math.round(mergePoints(t+1)*mult); setScore(score+pts);
         floaters.push({x:mx,y:my-TIERS[t+1].r*0.6, t:0, txt:'+'+pts, big:t>=5});
+        // 점수 플로터 위쪽 빈 자리에 띄운다. 아래로 두면 새로 생긴 냥이 얼굴에 겹쳐 안 보인다
+        // (콤보 문구가 떠 있으면 그 위로 한 칸 더 올린다)
+        earnGold(t+1, mx, my-TIERS[t+1].r*0.6-(combo>=2?42:22));
         if(combo>=2) floaters.push({x:mx,y:my-TIERS[t+1].r*0.6-20, t:0, txt:'🔥 '+combo+'콤보 x'+comboMult().toFixed(1), big:false, gold:true});
         sparkle(mx,my,t+1);
         shakeAmt=Math.min(10, shakeAmt+1.2+(t+1)*0.8);
@@ -922,6 +1090,7 @@
         // 👑 고등어 + 고등어 = 츄르 대폭발! 둘만 사라지고 판은 그대로 둔다(난이도 유지)
         var bpts=Math.round(12000*mult);
         setScore(score+bpts);
+        earnGold(MAX, mx, my+40);          // 고등어가 '만들어질' 때와 같은 값(12·피버 2배)
         bigExplosion(mx,my);
         floaters.push({x:W/2,y:camY+H*0.30,t:0,txt:'🐟💥 츄르 대폭발!!',big:true,gold:true});
         floaters.push({x:W/2,y:camY+H*0.30+32,t:0,txt:'+'+fmt(bpts),big:true,gold:true});
@@ -1069,9 +1238,103 @@
     }
   })();
 
+  // ---- 상점: 모은 금화로 아이템을 산다 ----
+  // 여는 자리는 게임오버 창과 '판 시작 전'뿐이다. 플레이 도중에 열면 흐름이 끊긴다.
+  // 값의 눈금은 냥냥 구출(구멍+1 · 도우미)에서 가져왔고, 크기는 실측 수입에 맞췄다.
+  // 실측(헤드리스 크롬, 무작위 투척 한 판) — 드롭당 0.55~0.70골드, 게임오버까지 한 판 180~255골드.
+  // 그래서 승급 하나가 '잘한 한 판 수입'이 되도록 180 으로 둔다(옛 주석의 '한 판 80골드'는 한 판의 40% 지점이었다).
+  var SHOP_PRICE={remove:60, swap:100, promote:180};
+  var shopOpen=false, roundFresh=true, shopRows=[];
+  var $shopWrap=document.getElementById('shopWrap'), $shopGold=document.getElementById('shopGold'),
+      $shopMsg=document.getElementById('shopMsg'), $shopBtn=document.getElementById('shopBtn');
+  // DOM 쪽 금화 — 캔버스의 drawPawCoin 과 같은 모양·같은 색(음각)
+  function coinSvg(px){
+    return '<svg class="pawcoin" viewBox="0 0 24 24" width="'+px+'" height="'+px+'" aria-hidden="true">'+
+      '<circle cx="12" cy="12" r="11" fill="#c98f14" stroke="#9c6c08" stroke-width="1.6"/>'+
+      '<g fill="#fbe08a"><ellipse cx="12" cy="14.6" rx="4.3" ry="3.3"/>'+
+      '<ellipse cx="8.1" cy="10.4" rx="1.5" ry="1.9" transform="rotate(-18 8.1 10.4)"/>'+
+      '<ellipse cx="10.8" cy="8.6" rx="1.5" ry="2"/><ellipse cx="13.9" cy="8.7" rx="1.5" ry="2"/>'+
+      '<ellipse cx="16.3" cy="10.6" rx="1.5" ry="1.9" transform="rotate(18 16.3 10.6)"/></g></svg>';
+  }
+  (function buildShop(){
+    var row=document.getElementById('shopRows'); if(!row) return;
+    var keys=['remove','swap','promote'];
+    for(var i=0;i<keys.length;i++){
+      (function(k){
+        var el=document.createElement('div'); el.className='shop-row';
+        var ic=document.createElement('span'); ic.className='ic'; ic.textContent=GIFT_ICON[k];
+        var tx=document.createElement('div'); tx.className='tx';
+        var nm=document.createElement('div'); nm.className='nm'; nm.textContent=GIFT_NAME[k];
+        var ds=document.createElement('div'); ds.className='ds'; ds.textContent=GIFT_DESC[k];
+        var hv=document.createElement('div'); hv.className='hv';
+        tx.appendChild(nm); tx.appendChild(ds); tx.appendChild(hv);
+        var bw=document.createElement('div'); bw.className='bw';
+        var pr=document.createElement('div'); pr.className='pr'; pr.innerHTML=coinSvg(14);
+        var ps=document.createElement('span'); ps.textContent=String(SHOP_PRICE[k]); pr.appendChild(ps);
+        var bt=document.createElement('button'); bt.className='buy'; bt.textContent='구매';
+        bt.setAttribute('aria-label', GIFT_NAME[k]+' '+SHOP_PRICE[k]+'골드에 구매');
+        bt.addEventListener('click', function(){ buyItem(k); });
+        bw.appendChild(pr); bw.appendChild(bt);
+        el.appendChild(ic); el.appendChild(tx); el.appendChild(bw);
+        row.appendChild(el);
+        shopRows.push({k:k, btn:bt, hv:hv});
+      })(keys[i]);
+    }
+  })();
+  function renderShop(){
+    if($shopGold) $shopGold.textContent=fmt(gold);
+    for(var i=0;i<shopRows.length;i++){ var r=shopRows[i], sh=SHOP_PRICE[r.k]-gold;
+      r.hv.textContent='보유 '+items[r.k]+'개'+(sh>0? ' · 골드가 '+fmt(sh)+' 모자라요' : '');
+      r.btn.disabled = sh>0;                       // 돈이 모자라면 버튼을 흐리게
+    }
+  }
+  function shopMsg(t,bad){ if(!$shopMsg) return; $shopMsg.textContent=t||''; $shopMsg.classList.toggle('bad',!!bad); }
+  function buyItem(k){
+    var p=SHOP_PRICE[k];
+    if(gold<p){ shopMsg('골드가 모자라요 — '+fmt(p-gold)+' 더 모아 주세요', true); renderShop(); return; }
+    addGold(-p);
+    items[k]=(items[k]||0)+1;
+    updateItemUI();                                // 아이템 저장 + 버튼 갱신 + 상점 다시 그리기
+    shopMsg(GIFT_ICON[k]+' '+GIFT_NAME[k]+' 하나를 샀어요 · 보유 '+items[k]+'개');
+    beep(980,0.09);
+  }
+  function openShop(){
+    if(!$shopWrap) return;
+    shopOpen=true; $shopWrap.hidden=false;
+    var tip=document.getElementById('shopTip');
+    if(tip) tip.hidden = !tipOnce('shop');         // 처음 열 때 한 줄 안내를 한 번만
+    shopMsg(''); renderShop(); audioWake();
+  }
+  function closeShop(){ shopOpen=false; if($shopWrap) $shopWrap.hidden=true; }
+  function shopCanOpen(){ return over || roundFresh; }
+  function updateShopBtn(){
+    if(!$shopBtn) return;
+    var can = shopCanOpen();
+    // disabled 로 막으면 폰에서는 눌러도 아무 일이 없어 이유를 알 길이 없다.
+    // 그래서 누를 수는 있게 두고, 잠김은 점선 테두리로 보이게 한다.
+    $shopBtn.classList.toggle('locked', !can);
+    $shopBtn.setAttribute('aria-disabled', can ? 'false' : 'true');
+    $shopBtn.title = can ? '상점' : '상점은 판이 끝난 뒤나 새 판을 시작하기 전에 열려요';
+  }
+  if($shopBtn) $shopBtn.addEventListener('click', function(){
+    if(!shopCanOpen()){
+      floaters.push({x:W/2, y:camY+H*0.45, t:0, txt:'🛍 상점은 판이 끝난 뒤에 열려요', big:true, gold:true});
+      beep(180,0.08);
+      return;
+    }
+    openShop();
+  });
+  (function(){
+    var ob=document.getElementById('overShop');
+    if(ob) ob.addEventListener('click', function(){ openShop(); });
+    var cb=document.getElementById('shopClose');
+    if(cb) cb.addEventListener('click', closeShop);
+    if($shopWrap) $shopWrap.addEventListener('click', function(e){ if(e.target===this) closeShop(); });
+  })();
+
   function startFever(){
     fever=true; feverEnd=performance.now()+15000; feverGauge=0;
-    floaters.push({x:W/2,y:camY+H*0.32,t:0,txt:'🔥 피버 타임! 점수 x1.5 · 🎁 2배',big:true,gold:true});
+    floaters.push({x:W/2,y:camY+H*0.32,t:0,txt:'🔥 피버 타임! 점수 x1.5 · 금화 2배 · 🎁 2배',big:true,gold:true});
     fanfare();
   }
 
@@ -1243,7 +1506,8 @@
       var d=JSON.parse(s); if(!d||d.v!==5||!d.bs||!d.bs.length) return false;   // 판 높이가 바뀐 구버전 저장본은 버린다(천장 밖으로 넘친다)
       setScore(Math.max(0,d.score|0));
       cur=Math.min(3,Math.max(0,d.cur|0)); nxt=Math.min(3,Math.max(0,d.nxt|0));
-      if(d.it){ items.remove=Math.max(0,d.it.remove|0); items.swap=Math.max(0,d.it.swap|0); items.promote=Math.max(0,d.it.promote|0); }
+      // 아이템 개수는 nyang_items 가 주인이다. 옛 저장본(아이템 금고가 없던 시절)만 d.it 로 살린다.
+      if(d.it && !itemsStored){ items.remove=Math.max(0,d.it.remove|0); items.swap=Math.max(0,d.it.swap|0); items.promote=Math.max(0,d.it.promote|0); }
       feverGauge=Math.max(0,Math.min(FEVER_NEED-1,d.fg|0));
       // 다른 기기(판 높이가 다른 화면)에서 저장한 판이면 바닥 기준으로 통째로 옮긴다.
       // 비례로 줄이면 쌓인 더미가 서로 파고들어 연쇄 머지·즉시 게임오버가 난다.
@@ -1269,7 +1533,7 @@
     phSeq++; closePhantom();                 // 폭발 뒤 예약돼 있던 괴도냥이는 취소
     document.getElementById('finScore').textContent=fmt(score);
     document.getElementById('over').hidden=false;
-    saveNow(); updateItemUI(); onGameOverRank();
+    saveNow(); updateItemUI(); updateShopBtn(); onGameOverRank();
   }
   function reset(){
     var bodies=Composite.allBodies(world).slice();
@@ -1280,8 +1544,9 @@
     useMode=null; swapFirst=null;
     try{ localStorage.removeItem('nyang_save'); }catch(e){}
     dirty=false;
-    phSeq++; closePhantom();
-    document.getElementById('over').hidden=true; newRound(); updateItemUI();
+    phSeq++; closePhantom(); closeShop();
+    roundFresh=true;                      // 새 판은 아직 시작 전 — 상점을 열 수 있다
+    document.getElementById('over').hidden=true; newRound(); updateItemUI(); updateShopBtn();
   }
 
   // ---- 피버 게이지 UI ----
@@ -1380,7 +1645,17 @@
       ctx.globalAlpha=Math.max(0,1-fl.t); ctx.font=(fl.big?'bold 22px ':'bold 15px ')+"'Jua',sans-serif";
       ctx.textAlign='center'; ctx.fillStyle=fl.gold?'#f4c542':'#ef7d57'; ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=3;
       var fy=fl.y-camY;                                   // 월드 → 화면
-      ctx.strokeText(fl.txt,fl.x,fy); ctx.fillText(fl.txt,fl.x,fy); ctx.globalAlpha=1; }
+      var fx=fl.x, cr=0;
+      if(fl.coin){                                        // 금화 + 숫자를 한 덩어리로 가운데 맞춤
+        cr=fl.big?11:9;
+        var half=(ctx.measureText(fl.txt).width + cr*2 + 4)/2;
+        fx=fl.x - half + cr*2 + 4;
+        drawPawCoin(ctx, fl.x-half+cr, fy-(fl.big?7:5), cr);
+      }
+      // drawPawCoin 이 붓 색을 바꿔 놓으므로 글자용 붓을 다시 세운다
+      ctx.textAlign=fl.coin?'left':'center'; ctx.fillStyle=fl.gold?'#f4c542':'#ef7d57';
+      ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=3;
+      ctx.strokeText(fl.txt,fx,fy); ctx.fillText(fl.txt,fx,fy); ctx.globalAlpha=1; }
     // 콤보 HUD (좌상단)
     if(combo>=2 && nowR<comboExpire && !over){
       ctx.font="bold 17px 'Jua',sans-serif"; ctx.textAlign='left';
@@ -1453,6 +1728,7 @@
     if(useMode){ handleItemTap(lx,ly); } else { drop(lx); }
   });
   cv.addEventListener('keydown', function(e){
+    if(shopOpen) return;               // 모달 뒤로 포커스가 새도 판이 시작되지 않게
     var r=TIERS[cur].r, step=18;
     if(e.key==='ArrowLeft'){ dropX=Math.max(r,dropX-step); e.preventDefault(); }
     else if(e.key==='ArrowRight'){ dropX=Math.min(W-r,dropX+step); e.preventDefault(); }
@@ -1518,8 +1794,8 @@
     }
   })();
 
-  if(tryRestore()){ nxt=nxt; } else { newRound(); }   // 저장본 있으면 이어하기
-  updateItemUI();
+  if(tryRestore()){ roundFresh=false; } else { newRound(); }   // 저장본 있으면 이어하기(이미 진행 중인 판)
+  updateItemUI(); updateShopBtn();
   requestAnimationFrame(loop);
 
   // ---- 랭킹 ----
