@@ -456,7 +456,7 @@
   <div class="rankcard shopcard">
     <div class="shop-hd">
       <h3>🛍 발바닥 상점</h3>
-      <div class="shop-gold"><svg class="pawcoin" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98f14" stroke="#9c6c08" stroke-width="1.6"/><circle cx="8.6" cy="8.2" r="2.2" fill="rgba(255,255,255,.3)"/><g fill="#fbe08a"><ellipse cx="12" cy="14.6" rx="4.3" ry="3.3"/><ellipse cx="8.1" cy="10.4" rx="1.5" ry="1.9" transform="rotate(-18 8.1 10.4)"/><ellipse cx="10.8" cy="8.6" rx="1.5" ry="2"/><ellipse cx="13.9" cy="8.7" rx="1.5" ry="2"/><ellipse cx="16.3" cy="10.6" rx="1.5" ry="1.9" transform="rotate(18 16.3 10.6)"/></g></svg><span id="shopGold">0</span></div>
+      <div class="shop-gold"><svg class="pawcoin" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98f14" stroke="#9c6c08" stroke-width="1.6"/><circle cx="6.2" cy="5.8" r="1.7" fill="rgba(255,255,255,.35)"/><g fill="#fbe08a"><ellipse cx="12" cy="14.6" rx="4.3" ry="3.3"/><ellipse cx="8.1" cy="10.4" rx="1.5" ry="1.9" transform="rotate(-18 8.1 10.4)"/><ellipse cx="10.8" cy="8.6" rx="1.5" ry="2"/><ellipse cx="13.9" cy="8.7" rx="1.5" ry="2"/><ellipse cx="16.3" cy="10.6" rx="1.5" ry="1.9" transform="rotate(18 16.3 10.6)"/></g></svg><span id="shopGold">0</span></div>
     </div>
     <p class="shop-tip" id="shopTip" hidden>합쳐서 모은 금화로 아이템을 살 수 있어요. 산 아이템은 다음 판에도 그대로 남아요. 판 도중에 열면 판이 잠시 멈춰요.</p>
     <div class="shop-rows" id="shopRows"></div>
@@ -633,8 +633,8 @@
     ctx.fillStyle='#c98f14'; ctx.strokeStyle='#9c6c08'; ctx.lineWidth=1.6;
     ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill(); ctx.stroke();
     if(r>=9){                                  // 16px 이하에서는 빛 한 점을 뺀다(뭉개져서 지저분해진다)
-      ctx.fillStyle='rgba(255,255,255,.3)';
-      ctx.beginPath(); ctx.arc(-3.4, -3.8, 2.2, 0, 7); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.35)';
+      ctx.beginPath(); ctx.arc(-5.8, -6.2, 1.7, 0, 7); ctx.fill();
     }
     ctx.fillStyle='#fbe08a';
     var pads=[[0,2.6,4.3,3.3,0],[-3.9,-1.6,1.5,1.9,-18],[-1.2,-3.4,1.5,2,0],[1.9,-3.3,1.5,2,0],[4.3,-1.4,1.5,1.9,18]];
