@@ -86,10 +86,6 @@
   button.score-card{ font:inherit; cursor:pointer; text-align:right;}
   .score-card.gold{ min-width:0;}
   .score-card.gold .val{ display:flex; align-items:center; justify-content:flex-end; gap:4px; color:var(--gold-ink);}
-  /* 플레이 중에는 상점을 못 연다 — 지갑 숫자는 그대로 두고 테두리를 점선으로, 🛍 표시를 흐리게 한다.
-     누르면 잠긴 이유를 한 줄 띄워 준다(폰에는 title 툴팁이 없다) */
-  button.score-card.locked{ cursor:default; border-style:dashed;}
-  button.score-card.locked .sh{ opacity:.3;}
   svg.pawcoin{ display:block; flex:0 0 auto;}
 
   .stage{ position:relative; display:flex; justify-content:center; width:100%; flex:0 1 auto;}
@@ -145,6 +141,11 @@
   @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) button.item.active{ background:#4a3322;} }
   button.item .cnt{ position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; border-radius:9px;
     background:var(--accent); color:#fff; font-size:.68rem; font-weight:800; display:flex; align-items:center; justify-content:center; padding:0 4px;}
+  /* 상점 문 — 아이템 셋 바로 옆. 아이템이 0개일 때 "어디서 사지?"의 답이 손가락 옆에 있어야 한다.
+     금화와 같은 발바닥 그림을 쓰고 글자로 상점임을 못박는다(그림만으로는 '금색 아이템'으로 읽힌다) */
+  .items .sep{ flex:0 0 auto; width:1px; align-self:stretch; margin:2px 1px; background:var(--line);}
+  button.item.shop-door{ flex-direction:column; gap:1px; width:auto; min-width:44px; padding:0 7px;}
+  button.item.shop-door .cap{ font-family:var(--font-display); font-size:.58rem; line-height:1; color:var(--muted); letter-spacing:.5px;}
 
   /* 피버 게이지 + 작은 버튼 줄 */
   .subrow{ width:100%; display:flex; gap:8px; align-items:center;}
@@ -407,6 +408,8 @@
       <button class="item" id="it-remove" title="제거: 고양이 하나를 없애요" aria-label="제거 아이템">🧹<span class="cnt" id="c-remove">0</span></button>
       <button class="item" id="it-swap" title="교환: 두 고양이 자리를 바꿔요" aria-label="교환 아이템">🔄<span class="cnt" id="c-swap">0</span></button>
       <button class="item" id="it-promote" title="승급: 고양이를 한 단계 올려요" aria-label="승급 아이템">⭐<span class="cnt" id="c-promote">0</span></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="item shop-door" id="shopDoor" title="발바닥 상점 — 모은 금화로 아이템 사기" aria-label="발바닥 상점 열기"><svg class="pawcoin" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98f14" stroke="#9c6c08" stroke-width="1.6"/><g fill="#fbe08a"><ellipse cx="12" cy="14.6" rx="4.3" ry="3.3"/><ellipse cx="8.1" cy="10.4" rx="1.5" ry="1.9" transform="rotate(-18 8.1 10.4)"/><ellipse cx="10.8" cy="8.6" rx="1.5" ry="2"/><ellipse cx="13.9" cy="8.7" rx="1.5" ry="2"/><ellipse cx="16.3" cy="10.6" rx="1.5" ry="1.9" transform="rotate(18 16.3 10.6)"/></g></svg><span class="cap">상점</span></button>
     </div>
     <div class="spacer"></div>
     <button class="btn" id="subBtn" title="지금 점수를 랭킹에 올리고 새 판 시작">🏆등록</button>
@@ -455,7 +458,7 @@
       <h3>🛍 발바닥 상점</h3>
       <div class="shop-gold"><svg class="pawcoin" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98f14" stroke="#9c6c08" stroke-width="1.6"/><circle cx="8.6" cy="8.2" r="2.2" fill="rgba(255,255,255,.3)"/><g fill="#fbe08a"><ellipse cx="12" cy="14.6" rx="4.3" ry="3.3"/><ellipse cx="8.1" cy="10.4" rx="1.5" ry="1.9" transform="rotate(-18 8.1 10.4)"/><ellipse cx="10.8" cy="8.6" rx="1.5" ry="2"/><ellipse cx="13.9" cy="8.7" rx="1.5" ry="2"/><ellipse cx="16.3" cy="10.6" rx="1.5" ry="1.9" transform="rotate(18 16.3 10.6)"/></g></svg><span id="shopGold">0</span></div>
     </div>
-    <p class="shop-tip" id="shopTip" hidden>합쳐서 모은 금화로 아이템을 살 수 있어요. 산 아이템은 다음 판에도 그대로 남아요.</p>
+    <p class="shop-tip" id="shopTip" hidden>합쳐서 모은 금화로 아이템을 살 수 있어요. 산 아이템은 다음 판에도 그대로 남아요. 판 도중에 열면 판이 잠시 멈춰요.</p>
     <div class="shop-rows" id="shopRows"></div>
     <p class="shop-msg" id="shopMsg"></p>
     <button class="btn rk-close" id="shopClose">닫기</button>
@@ -1239,7 +1242,8 @@
   })();
 
   // ---- 상점: 모은 금화로 아이템을 산다 ----
-  // 여는 자리는 게임오버 창과 '판 시작 전'뿐이다. 플레이 도중에 열면 흐름이 끊긴다.
+  // 문은 세 곳 — 아이템 줄 옆 '상점' 버튼 · 위쪽 골드 카드 · 게임오버 창.
+  // 판 도중에도 열린다(11-29 요청). 열려 있는 동안은 판을 멈춘다 — resumeFromShop 참고.
   // 값의 눈금은 냥냥 구출(구멍+1 · 도우미)에서 가져왔고, 크기는 실측 수입에 맞췄다.
   // 실측(헤드리스 크롬, 무작위 투척 한 판) — 드롭당 0.55~0.70골드, 게임오버까지 한 판 180~255골드.
   // 그래서 승급 하나가 '잘한 한 판 수입'이 되도록 180 으로 둔다(옛 주석의 '한 판 80골드'는 한 판의 40% 지점이었다).
@@ -1298,33 +1302,38 @@
     shopMsg(GIFT_ICON[k]+' '+GIFT_NAME[k]+' 하나를 샀어요 · 보유 '+items[k]+'개');
     beep(980,0.09);
   }
+  // 판 도중에도 열 수 있다. 대신 열려 있는 동안 판을 완전히 멈춘다 —
+  // 멈추지 않으면 창 뒤에서 고양이가 계속 쌓여 창을 닫는 순간 게임오버가 나 있을 수 있다.
+  var shopPauseAt=0;
+  function resumeFromShop(){
+    if(!shopPauseAt) return;
+    var paused=performance.now()-shopPauseAt; shopPauseAt=0;
+    // 멈춘 만큼 피버·콤보 시계를 뒤로 밀어 준다(상점에서 고른 시간이 피버를 깎으면 안 된다)
+    if(feverEnd) feverEnd+=paused;
+    if(comboExpire) comboExpire+=paused;
+    last=performance.now(); acc=0;      // 멈춘 시간만큼 물리를 몰아서 돌리지 않게
+  }
   function openShop(){
     if(!$shopWrap) return;
+    if(!shopOpen && !over) shopPauseAt=performance.now();
     shopOpen=true; $shopWrap.hidden=false;
     var tip=document.getElementById('shopTip');
     if(tip) tip.hidden = !tipOnce('shop');         // 처음 열 때 한 줄 안내를 한 번만
     shopMsg(''); renderShop(); audioWake();
   }
-  function closeShop(){ shopOpen=false; if($shopWrap) $shopWrap.hidden=true; }
-  function shopCanOpen(){ return over || roundFresh; }
-  function updateShopBtn(){
-    if(!$shopBtn) return;
-    var can = shopCanOpen();
-    // disabled 로 막으면 폰에서는 눌러도 아무 일이 없어 이유를 알 길이 없다.
-    // 그래서 누를 수는 있게 두고, 잠김은 점선 테두리로 보이게 한다.
-    $shopBtn.classList.toggle('locked', !can);
-    $shopBtn.setAttribute('aria-disabled', can ? 'false' : 'true');
-    $shopBtn.title = can ? '상점' : '상점은 판이 끝난 뒤나 새 판을 시작하기 전에 열려요';
+  function closeShop(){
+    if(!shopOpen) return;
+    shopOpen=false; if($shopWrap) $shopWrap.hidden=true;
+    resumeFromShop();
   }
-  if($shopBtn) $shopBtn.addEventListener('click', function(){
-    if(!shopCanOpen()){
-      floaters.push({x:W/2, y:camY+H*0.45, t:0, txt:'🛍 상점은 판이 끝난 뒤에 열려요', big:true, gold:true});
-      beep(180,0.08);
-      return;
-    }
-    openShop();
-  });
+  function updateShopBtn(){
+    // 상점은 언제나 열린다(열려 있는 동안 판은 멈춘다). 지갑 카드도 상점 문으로 함께 둔다
+    if($shopBtn){ $shopBtn.setAttribute('aria-disabled','false'); $shopBtn.title='상점'; $shopBtn.classList.remove('locked'); }
+  }
+  if($shopBtn) $shopBtn.addEventListener('click', function(){ openShop(); });
   (function(){
+    var sd=document.getElementById('shopDoor');
+    if(sd) sd.addEventListener('click', function(){ openShop(); });
     var ob=document.getElementById('overShop');
     if(ob) ob.addEventListener('click', function(){ openShop(); });
     var cb=document.getElementById('shopClose');
@@ -1671,7 +1680,8 @@
   var last=performance.now(), acc=0, STEP=1000/60;
   function loop(now){
     var dt=Math.min(100, now-last); last=now;
-    if(!over){
+    if(shopOpen && !over) dt=0;        // 상점이 열린 동안은 판이 멈춘다(연출도 함께 멈춘다)
+    if(!over && !shopOpen){
       // 물리는 항상 1/60초 단위로만 돌린다 → 주사율·프레임 드랍과 무관하게 모든 기기에서 같은 속도
       acc+=dt;
       var steps=0;
@@ -1700,8 +1710,10 @@
       if(shockwaves[sv].t>1.15) shockwaves.splice(sv,1);
     }
     if(flashAmt>0.01) flashAmt*=Math.pow(0.86, ts); else flashAmt=0;
-    if(combo && now>comboExpire) combo=0;
-    if(fever && now>feverEnd){ fever=false; floaters.push({x:W/2,y:camY+H*0.3,t:0,txt:'피버 종료!',big:false}); }
+    if(!shopOpen){   // 상점에서 머문 시간이 콤보·피버를 끊으면 안 된다(닫을 때 그만큼 뒤로 밀어 준다)
+      if(combo && now>comboExpire) combo=0;
+      if(fever && now>feverEnd){ fever=false; floaters.push({x:W/2,y:camY+H*0.3,t:0,txt:'피버 종료!',big:false}); }
+    }
     if(shakeAmt>0.1) shakeAmt*=Math.pow(0.86, ts); else shakeAmt=0;
     // 머지 팝(냥이가 뽕 하고 커지는 연출)도 같은 규약으로. render() 안에서 줄이면
     // 프레임 수에 따라 길이가 달라지므로 여기서 시간 기준으로 감쇠시킨다.
@@ -1710,12 +1722,16 @@
       if(!pbd.isCat || !(pbd.pop>0)) continue;
       pbd.pop*=Math.pow(0.80, ts); if(pbd.pop<0.02) pbd.pop=0; }
     if(!over) updateCam(ts);
-    updateFeverBar(now);
+    updateFeverBar(shopPauseAt ? shopPauseAt : now);   // 멈춰 있는 동안은 남은 초도 멈춰 보여야 한다
     updateStamBar();
     if(dirty && now-lastSave>2500){ lastSave=now; saveNow(); }
     render();
     requestAnimationFrame(loop);
   }
+  // 자동 검사용 창구 — 판 안의 고양이 자리를 밖에서 읽을 수 있게 열어 둔다(검사.js 가 멈춤·물리를 확인한다)
+  window.__nm={ cats:function(){ return Composite.allBodies(world).filter(function(b){return b.isCat;})
+    .map(function(b){ return [Math.round(b.position.x), Math.round(b.position.y), b.tier]; }); },
+    paused:function(){ return !!shopPauseAt; } };
 
   // ---- 입력 ----
   function toLocalX(clientX){ var rc=cv.getBoundingClientRect(); return ((clientX-rc.left)-viewOffX)/viewScale; }

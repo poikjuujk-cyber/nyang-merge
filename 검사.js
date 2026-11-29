@@ -281,7 +281,7 @@ class Cdp {
   // ---------- 7. 상점 ----------
   log('\n[7] 상점 — 값·구매·잔액·흐림');
   await load({ ls: { nyang_gold: '400', nyang_gold_init: '1' } });
-  truthy('판 시작 전에는 상점 버튼이 열려 있다', !(await c.ev(`document.getElementById('shopBtn').classList.contains('locked')`)));
+  truthy('지갑 카드도 상점 문이다', await c.ev(`document.getElementById('shopBtn').getAttribute('aria-disabled')==='false'`));
   await click('#shopBtn');
   await sleep(200);
   truthy('상점이 열린다', await vis('#shopWrap'));
@@ -351,36 +351,45 @@ class Cdp {
   eq('게임오버+새로고침 뒤에도 아이템 유지', await c.ev(`[+document.getElementById('c-remove').textContent,+document.getElementById('c-swap').textContent,+document.getElementById('c-promote').textContent]`), [2, 1, 1]);
   eq('게임오버+새로고침 뒤에도 골드 유지', await gold(), goldAtOver);
 
-  // ---------- 9. 플레이 도중에는 상점이 안 열린다 ----------
-  log('\n[9] 플레이 도중 상점 잠금');
-  await load({ ls: { nyang_gold: '100', nyang_gold_init: '1' }, rnd: 0.5 });
-  const locked = () => c.ev(`document.getElementById('shopBtn').classList.contains('locked')`);
-  truthy('시작 전 열림', !(await locked()));
-  // 상점을 열어 둔 채로 판을 시작해 본다 — 열린 창을 그대로 두면 판 도중에 사고 바로 쓸 수 있었다
-  await click('#shopBtn'); await sleep(200);
-  truthy('판 시작 전에는 상점이 열린다', await vis('#shopWrap'));
-  // 열린 모달이 캔버스를 덮으므로 실제 마우스로는 닿지 않는다. 포커스가 샌 경우와 같은 자리를 때려 본다.
-  await c.ev(`(function(){var cv=document.getElementById('game'), r=cv.getBoundingClientRect();
-    cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+r.width/2, clientY:r.top+r.height*0.4, bubbles:true, cancelable:true}));})()`);
-  await sleep(500);
-  truthy('떨구는 순간 열려 있던 상점이 닫힌다', !(await vis('#shopWrap')));
-  truthy('한 번 떨구면 잠긴다', await locked());
-  truthy('잠긴 이유를 알려 준다', /판이 끝난 뒤나 새 판/.test(await c.ev(`document.getElementById('shopBtn').title`)));
-  truthy('잠긴 동안 aria-disabled 로도 알린다', (await c.ev(`document.getElementById('shopBtn').getAttribute('aria-disabled')`)) === 'true');
-  await click('#shopBtn'); await sleep(200);
-  truthy('잠긴 지갑을 눌러도 상점은 안 열린다', !(await vis('#shopWrap')));
-  truthy('누르면 이유를 한 줄 띄운다', /상점은 판이 끝난 뒤에 열려요/.test(srcHtml));
-  await click('#restart'); await sleep(250);
-  truthy('새 판을 시작하면 다시 열린다', !(await locked()));
-  // 모달에 포커스 가둠이 없어 Shift+Tab 으로 캔버스에 닿을 수 있다 — 그 키로 판이 시작되면 안 된다
-  await click('#shopBtn'); await sleep(200);
+  // ---------- 9. 상점 문 + 판 도중에 열면 판이 멈춘다 ----------
+  // 11-29 규칙 변경: 예전에는 판 도중 상점이 잠겼다. 이제는 언제나 열리고, 열려 있는 동안 판이 멈춘다.
+  log('\n[9] 상점 문 · 판 멈춤');
+  await load({ ls: { nyang_gold: '300', nyang_gold_init: '1' }, rnd: 0.5 });
+  const cats = () => c.ev(`window.__nm.cats()`);
+  truthy('아이템 줄 옆에 상점 버튼이 보인다', await vis('#shopDoor'));
+  truthy('상점 버튼에 발바닥 금화 그림', await c.ev(`!!document.querySelector('#shopDoor svg.pawcoin')`));
+  eq('그림만이 아니라 글자로도 상점', await txt('#shopDoor .cap'), '상점');
+  const doorBox = await c.ev(`(function(){var r=document.getElementById('shopDoor').getBoundingClientRect();
+    return [Math.round(r.width),Math.round(r.height)];})()`);
+  truthy('손가락이 닿는 크기', doorBox[0] >= 40 && doorBox[1] >= 40, doorBox.join('x'));
+  await click('#shopDoor'); await sleep(200);
+  truthy('상점 버튼으로 열린다', await vis('#shopWrap'));
+  await click('#shopClose'); await sleep(150);
+  // 떨어지는 중에 열어 본다
+  await tap(200, 300); await sleep(120);
+  const m0 = await cats();
+  await sleep(200);
+  truthy('(기준) 상점을 안 열면 고양이가 떨어지고 있다', JSON.stringify(await cats()) !== JSON.stringify(m0));
+  await click('#shopDoor'); await sleep(150);
+  truthy('판 도중에도 열린다', await vis('#shopWrap'));
+  truthy('열려 있는 동안 멈춤 상태', await c.ev(`window.__nm.paused()`));
+  const p1 = await cats();
+  await sleep(700);
+  eq('상점이 열린 동안 고양이가 멈춘다', await cats(), p1);
+  // 모달에 포커스 가둠이 없어 캔버스에 키가 닿을 수 있다 — 그 키로 떨구면 안 된다
   await c.ev(`document.getElementById('game').focus()`);
   for (const kt of ['keyDown', 'keyUp'])
     await c.send('Input.dispatchKeyEvent', { type: kt, key: ' ', code: 'Space', text: ' ', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 });
-  await sleep(450);
-  truthy('상점이 열린 동안 스페이스로 판이 시작되지 않는다', !(await locked()));
+  await sleep(300);
+  eq('상점이 열린 동안 스페이스로 떨구지 못한다', (await cats()).length, p1.length);
   truthy('그 사이 상점은 그대로 열려 있다', await vis('#shopWrap'));
-  await click('#shopClose'); await sleep(150);
+  await click('#shopClose'); await sleep(70);
+  const near = await cats();
+  const dy = Math.abs(near[0][1] - p1[0][1]);
+  truthy('멈춘 시간을 몰아서 돌리지 않는다(순간이동 없음)', dy < 30, 'dy=' + dy);
+  await sleep(350);
+  truthy('닫으면 멈춤이 풀린다', !(await c.ev(`window.__nm.paused()`)));
+  truthy('닫으면 다시 떨어진다', JSON.stringify(await cats()) !== JSON.stringify(p1));
 
   // ---------- 9b. 산 아이템을 실제로 써 보기 (updateItemUI 가 저장까지 맡고 있다) ----------
   log('\n[9b] 아이템 사용');
@@ -397,7 +406,8 @@ class Cdp {
   await tap(200, WORLD - R[4]);                       // 초코를 없앤다
   await sleep(500);
   eq('제거를 쓰면 개수가 준다', await c.ev(`+document.getElementById('c-remove').textContent`), 0);
-  eq('아이템이 다 떨어지면 버튼이 흐려진다', await c.ev(`[].map.call(document.querySelectorAll('.items button.item'), function(b){return b.disabled;})`), [true, true, true]);
+  eq('아이템이 다 떨어지면 버튼이 흐려진다', await c.ev(`[].map.call(document.querySelectorAll('.items button.item:not(.shop-door)'), function(b){return b.disabled;})`), [true, true, true]);
+  truthy('아이템이 없어도 상점 문은 안 흐려진다', !(await c.ev(`document.getElementById('shopDoor').disabled`)));
 
   // ---------- 10. 랭킹 UI (서버에는 쓰지 않는다 — URL 차단 상태) ----------
   log('\n[10] 기존 UI 가 그대로 뜨는지');
@@ -407,7 +417,7 @@ class Cdp {
   await click('#rankClose'); await sleep(150);
   truthy('랭킹 창 닫힘', !(await vis('#rankWrap')));
   truthy('도감 띠 10칸', (await c.ev(`document.querySelectorAll('#chainRow .cell').length`)) === 10);
-  truthy('아이템 버튼 3개 그대로', (await c.ev(`document.querySelectorAll('.items button.item').length`)) === 3);
+  truthy('아이템 버튼 3개 + 상점 문', (await c.ev(`document.querySelectorAll('.items button.item').length`)) === 4);
 
   // ---------- 11. 금화 그림 / 폰 폭 ----------
   log('\n[11] 금화 그림과 폰 폭');
@@ -422,7 +432,12 @@ class Cdp {
   const topH = await c.ev(`Math.round(document.querySelector('.top').getBoundingClientRect().height)`);
   truthy('점수·최고·골드가 한 줄에 들어간다', topH < 50, '상단 높이 ' + topH);
   truthy('피버 게이지 글자가 안 접힌다', await c.ev(`document.getElementById('fvTxt').getBoundingClientRect().height < 20`));
-  truthy('플레이 중엔 지갑(상점 문)이 잠긴다는 표시', await c.ev(`!!document.querySelector('#shopBtn .sh')`));
+  truthy('지갑 카드가 상점 문임을 🛍 로 보여준다', await c.ev(`!!document.querySelector('#shopBtn .sh')`));
+  // 상점 문을 더해서 아랫줄이 한 줄 더 접히면 그만큼 놀이판이 깎인다 — 문을 숨겼을 때와 높이가 같아야 한다
+  const ctlH = await c.ev(`(function(){var c=document.querySelector('.controls'), d=document.getElementById('shopDoor');
+    var a=Math.round(c.getBoundingClientRect().height); d.style.display='none';
+    var b=Math.round(c.getBoundingClientRect().height); d.style.display=''; return [a,b];})()`);
+  truthy('상점 문 때문에 아랫줄이 한 줄 더 늘지 않는다', Math.abs(ctlH[0] - ctlH[1]) < 10, ctlH.join(' / '));
   const noOverflow = await c.ev(`document.documentElement.scrollWidth <= window.innerWidth + 1`);
   truthy('360폭 가로 넘침 없음', noOverflow, 'scrollWidth=' + (await c.ev('document.documentElement.scrollWidth')));
   const cardBox = await c.ev(`(function(){var r=document.querySelector('.score-card.gold').getBoundingClientRect(); return {x:r.x-6,y:r.y-6,width:r.width+12,height:r.height+12};})()`);
