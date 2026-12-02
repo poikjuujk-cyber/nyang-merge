@@ -707,6 +707,13 @@
   // ---- 물리 ----
   // ---- 물리 수치 (플레이 느낌을 맞춰 확정한 값) ----
   var PHYS={grav:1.00, rest:0.01, fric:1.00, fricS:2.00, air:0.022};
+  // 떨어뜨린 냥이에게만 거는 추가 중력(12-02 사용자 요청: "낙하속도만 건드려서 빠르게").
+  //   무언가에 닿는 순간 풀리므로 **쌓인 더미의 물리는 하나도 안 바뀐다** — PHYS.grav 를 올리면
+  //   가라앉는 속도·튕김·밀림까지 같이 변해서 11-24 에 패널로 맞춰 둔 값이 틀어진다.
+  //   주의 — 매터에는 바디별 `gravityScale` 이 없다(엔진의 gravity.scale 뿐이다). 그래서 힘으로 준다.
+  //   값은 낙하재기.js 로 재서 골랐다 — 2.6 에서 600px 낙하가 1436ms → 790ms(55%, 약 1.8배)다.
+  //   같은 측정에서 아깽이가 고등어(22.6배 무게)를 미는 거리는 1~4px 로 1 일 때와 차이가 없다.
+  var DROPG=2.6;
   try{ localStorage.removeItem('nyang_phys'); }catch(e){}   // 예전 조정값이 남아 있으면 버린다
 
   var engine=Engine.create(); engine.gravity.y=PHYS.grav;
@@ -941,7 +948,7 @@
       stam.n--;
       if(wasFull) stam.t=Date.now();                   // 가득 찬 상태에서 처음 썼다 → 지금부터 10분
       stamSave();
-      var b=makeCat(px, camY+SPAWNY, cur); Composite.add(world,b);
+      var b=makeCat(px, camY+SPAWNY, cur); b.dropBoost=true; Composite.add(world,b);
       maybeGift(b);
       cur=nxt; nxt=rndTier(); drawNext();
       canDrop=false; setTimeout(function(){ canDrop=true; }, 340);
@@ -1047,6 +1054,8 @@
   Events.on(engine,'collisionStart',function(ev){
     for(var i=0;i<ev.pairs.length;i++){
       var a=ev.pairs[i].bodyA, b=ev.pairs[i].bodyB;
+      // 떨어지는 중에만 걸어 둔 추가 중력을 닿는 순간 푼다 — 더미에 들어간 뒤의 물리는 예전과 같아야 한다
+      a.dropBoost=false; b.dropBoost=false;
       if(a.isCat&&b.isCat&&a.tier===b.tier&&!a.merging&&!b.merging){
         a.merging=b.merging=true; toMerge.push([a,b]);
       }
@@ -1676,6 +1685,15 @@
     ctx.restore();
   }
 
+  // 떨어지는 중인 냥이에게만 추가 중력을 힘으로 준다. 매터가 중력을 넣는 식과 같은 꼴이라
+  // (force.y += mass * gravity.y * gravity.scale) 그 냥이에게만 중력이 DROPG 배가 된 것과 같다.
+  // 한 스텝에 한 번, Engine.update 직전에 불러야 한다 — force 는 스텝마다 비워지기 때문이다.
+  function applyDropBoost(){
+    if(DROPG===1) return;
+    var g=engine.gravity, k=g.y*g.scale*(DROPG-1), bs=Composite.allBodies(world);
+    for(var i=0;i<bs.length;i++){ var b=bs[i]; if(b.dropBoost) b.force.y += b.mass*k; }
+  }
+
   // ---- 루프 ----
   var last=performance.now(), acc=0, STEP=1000/60;
   function loop(now){
@@ -1685,7 +1703,7 @@
       // 물리는 항상 1/60초 단위로만 돌린다 → 주사율·프레임 드랍과 무관하게 모든 기기에서 같은 속도
       acc+=dt;
       var steps=0;
-      while(acc>=STEP && steps<5){ Engine.update(engine, STEP); acc-=STEP; steps++; }
+      while(acc>=STEP && steps<5){ applyDropBoost(); Engine.update(engine, STEP); acc-=STEP; steps++; }
       if(steps>=5) acc=0;   // 많이 밀렸으면 따라잡기를 포기(느려지느니 건너뛴다)
       processMerges();
       // 스폰 시각 기록
@@ -1730,8 +1748,12 @@
   }
   // 자동 검사용 창구 — 판 안의 고양이 자리를 밖에서 읽을 수 있게 열어 둔다(검사.js 가 멈춤·물리를 확인한다)
   window.__nm={ cats:function(){ return Composite.allBodies(world).filter(function(b){return b.isCat;})
-    .map(function(b){ return [Math.round(b.position.x), Math.round(b.position.y), b.tier]; }); },
+    .map(function(b){ return [Math.round(b.position.x), Math.round(b.position.y), b.tier, Math.round(b.mass*100)/100]; }); },
     paused:function(){ return !!shopPauseAt; } };
+  // 원하는 단계를 원하는 자리에 놓는 창구. **로컬에서만 열린다** — 배포본에 열어 두면
+  // 아무나 고등어를 깔아 랭킹을 올릴 수 있다(낙하재기.js 가 '작은 냥이가 큰 냥이를 미는지'를 잴 때 쓴다).
+  if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))
+    window.__nm.put=function(tier,x,y,boost){ var b=makeCat(x,y,tier); if(boost) b.dropBoost=true; Composite.add(world,b); return b.mass; };
 
   // ---- 입력 ----
   function toLocalX(clientX){ var rc=cv.getBoundingClientRect(); return ((clientX-rc.left)-viewOffX)/viewScale; }

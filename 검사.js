@@ -386,7 +386,10 @@ class Cdp {
   await click('#shopClose'); await sleep(70);
   const near = await cats();
   const dy = Math.abs(near[0][1] - p1[0][1]);
-  truthy('멈춘 시간을 몰아서 돌리지 않는다(순간이동 없음)', dy < 30, 'dy=' + dy);
+  // 문턱은 '정상 낙하'와 '밀린 시간 몰아 돌리기'를 가르는 자리다. 멈춰 있던 시간이 1초쯤이라
+  // 몰아서 돌리면 400px 넘게 튄다. 정상 낙하는 70ms 에 DROPG=2.6 기준 약 53px 다(12-02 낙하재기.js 실측,
+  // DROPG 가 없던 때는 29px 이라 문턱이 30이었다). 낙하를 더 빠르게 바꾸면 이 숫자도 같이 올려야 한다.
+  truthy('멈춘 시간을 몰아서 돌리지 않는다(순간이동 없음)', dy < 120, 'dy=' + dy);
   await sleep(350);
   truthy('닫으면 멈춤이 풀린다', !(await c.ev(`window.__nm.paused()`)));
   truthy('닫으면 다시 떨어진다', JSON.stringify(await cats()) !== JSON.stringify(p1));
