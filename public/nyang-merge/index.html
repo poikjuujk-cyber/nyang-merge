@@ -414,6 +414,7 @@
     <div class="spacer"></div>
     <button class="btn" id="subBtn" title="지금 점수를 랭킹에 올리고 새 판 시작">🏆등록</button>
     <button class="btn" id="restart">다시</button>
+    <button class="btn ghost" id="hubBtn" title="젤리 아케이드로 돌아가기" aria-label="젤리 아케이드 홈으로 나가기">← 아케이드</button>
   </div>
 
   <div class="chain">
@@ -1774,6 +1775,11 @@
     else if(e.key==='Escape'){ useMode=null; swapFirst=null; updateItemUI(); }
   });
   document.getElementById('restart').addEventListener('click', reset);
+  // 아케이드 허브로 나가기 — 냥냥 배웅 머리줄의 ← 아케이드와 같은 주소다.
+  // 상단바(.top)가 아니라 이 아랫줄에 둔 이유: 320px 에서 상단바에 넣으면 높이가 39→89 로 접혀 판이 깎인다.
+  document.getElementById('hubBtn').addEventListener('click', function(){
+    location.href = 'https://jelly-arcade.pages.dev/';
+  });
   document.getElementById('retry').addEventListener('click', reset);
   document.getElementById('mute').addEventListener('click', function(){
     muted=!muted; this.textContent=muted?'🔇':'🔊';

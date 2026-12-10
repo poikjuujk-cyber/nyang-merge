@@ -420,6 +420,26 @@ button:focus-visible{ outline:3px solid var(--accent2); outline-offset:2px; }
 :root[data-theme="dark"] #slotBtn b, :root[data-theme="dark"] #pawBtn b, :root[data-theme="dark"] .ic{ filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px #ffffffb0); }
 </style>
 
+<!-- 고양이 겹칠 레이어가 쓰는 그라데이션 3개 — 색에 무관하므로 50마리가 같은 것을 공유한다.
+     고양이가 들어가는 svg 루트가 9개라 고양이마다 defs 를 만들면 도감 50칸에서 defs 가 50벌 생긴다.
+     SVG 조각 식별자(url(#cLit))는 문서 범위라 다른 svg 루트에서도 닿는다. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="cLit" cx=".34" cy=".3" r=".8">
+    <stop offset="0" stop-color="#fff8ea" stop-opacity=".60"/>
+    <stop offset=".5" stop-color="#fff8ea" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#fff8ea" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="cShade" cx=".5" cy=".45" r=".72">
+    <stop offset="0" stop-color="#4a3426" stop-opacity=".30"/>
+    <stop offset=".55" stop-color="#4a3426" stop-opacity=".15"/>
+    <stop offset="1" stop-color="#4a3426" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="cDrop" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#4a3426" stop-opacity=".34"/>
+    <stop offset="1" stop-color="#4a3426" stop-opacity="0"/>
+  </radialGradient>
+</defs></svg>
+
 <div class="app">
   <section id="home">
     <svg id="logo" viewBox="0 0 150 130" aria-hidden="true"></svg>
@@ -443,6 +463,7 @@ button:focus-visible{ outline:3px solid var(--accent2); outline-offset:2px; }
       <button class="iconbtn" id="muteBtn" aria-label="소리 켜기/끄기">🔊</button>
       <button class="iconbtn" id="bgmBtn" aria-label="배경음악 켜기/끄기">🎵</button>
       <button class="iconbtn" id="vibBtn" aria-label="진동 켜기/끄기">📳</button>
+      <a class="coin" id="hubBtn" href="https://jelly-arcade.pages.dev/" aria-label="젤리 아케이드 홈으로 나가기" style="text-decoration:none;font-size:.86rem;color:var(--muted)">← 아케이드</a>
     </div>
     <p class="sub" id="verTag" style="font-size:.8rem">젤리 아케이드 2호 · 시험판</p>
   </section>
@@ -2986,31 +3007,79 @@ var SKINS={
   cream:{ body:'#f4dfb7', stripe:'#e0bb80' }, kitten:{ body:'#f6c48a', stripe:'#e39d55', scale:.8 },
   king:{ body:'#f2c14e', stripe:'#d9a12e', crown:true } };
 function breedName(id){ for(var i=0;i<BREEDS.length;i++) if(BREEDS[i].id===id) return BREEDS[i].name; return '고양이'; }
+
+// ==================== 그림 결 (v20) ====================
+// 균일한 검정 테두리 → '몸 색을 어둡게 한 같은 계열', 단색 채움 → 반투명 도형을 겹쳐 한 덩어리 안에서 색이 변하게.
+// SVG filter 는 쓰지 않는다 — 마리별 filter 는 도감 50칸·엔딩 50칸에서 비용이 50배로 곱해진다(실측 14.1 → 39.6ms).
+// 기하는 한 숫자도 안 건드렸다. 머리 r32 · cy-72 · scale .72 는 고양이보임.js 가 읽는 계약이고,
+// 몸 타원 rx30 은 소품 16개(heldG 12 + 리본·방울·끈 + 망토)의 닻이다.
+function h2r(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function r2h(a){ return '#'+a.map(function(v){ v=Math.max(0,Math.min(255,Math.round(v))); return (v<16?'0':'')+v.toString(16); }).join(''); }
+function mix(a,b,t){ var x=h2r(a), y=h2r(b); return r2h([0,1,2].map(function(i){ return x[i]+(y[i]-x[i])*t; })); }
+function mul(h,k){ return r2h(h2r(h).map(function(v){ return v*k; })); }
+function desat(h,t){ var c=h2r(h), g=c[0]*.299+c[1]*.587+c[2]*.114; return r2h(c.map(function(v){ return v+(g-v)*t; })); }
+var UMBER='#4a3426';   // 따뜻한 갈색 — 그림자·테두리를 여기로 조금 밀어 색이 한 식구로 보이게
+// 몸 색 → 채도를 조금 내리고 흙빛으로 아주 조금. 테두리는 품종마다 '자기 몸색을 어둡게'(mul 은 색상을 보존한다) —
+// 균일한 검정 #6b4a2a 하나를 12종에 두르던 것을 치즈 #4d3825 따뜻한 갈색 · 러시안블루 #333539 차가운 회색처럼 갈라 준다.
+// 계수 .33/.06 은 **고양이가 올라가는 바탕 10종을 한꺼번에 놓고** 고른 값이다(작업중/톤고르기.js).
+// 바탕은 판 나무(라이트 #e5c189~#d0a56a · 다크 #b48b52~#9a7342, 고양이 10자리 실측 범위) · 도감칸 · 바구니/승리창 ·
+// 지도 · 판자 5색이고, 조합 180개 중 옛 버전보다 3:1 밑으로 새로 내려가는 자리가 0 이면서 가장 밝은(가장 부드러운) 값이다.
+// 전체로는 3:1 미만이 옛 97 → 86 으로 줄었다.
+// 아주 어두운 몸(까망이·턱시도)의 테두리를 거꾸로 '밝은 흙빛' 으로 뒤집는 안을 먼저 넣었다가 되물렸다 —
+// 다크 도감칸 대비는 1.14 → 2.40 으로 좋아지지만, 그 색은 갈색 나무판과 거의 같아서
+// 판 위 실제 10자리에서 다크 3.88~5.27 → 1.44~1.93 으로 무너졌다(판자 dark 위에서는 3.18 → 1.11).
+// 도감칸 하나를 고치려고 게임이 돌아가는 판을 깨는 맞바꿈이라 받지 않았다.
+// 까망이·턱시도가 다크 도감칸에서 흐린 것은 v20 이전부터 그랬고(몸 1.22:1·1.43:1), 여기서 고치지 않는다.
+// 몸은 채도만 내린다. 시안은 여기에 흙빛(#f2e6d2)을 7% 섞었는데 빼냈다 —
+// 밝은 털 10종에는 거의 보이지 않으면서 **검은 몸만 크게 밝혀**(까망이 #2f2926 → #3c3633) 숯색으로 만들고,
+// 그 탓에 까망이·턱시도에 얹히는 소품 테두리 4짝(밀짚 #5 · 돋보기 #15 · 끈 #37 · 보석 #38)이
+// 3.0~3.4 에서 2.5~2.8 로 내려갔다. 따뜻함은 겹칠 레이어(cLit #fff8ea · cShade #4a3426)와 테두리의 UMBER 가 낸다.
+function toneOf(id){
+  var S=SKINS[id], body=desat(S.body,.16);
+  return { body:body, line:mix(mul(body,.33),UMBER,.06),
+           stripe:S.stripe?mix(desat(S.stripe,.22),UMBER,.10):null };
+}
+var TONE={}; (function(){ for(var k in SKINS) TONE[k]=toneOf(k); })();   // 12종을 미리 한 번만 계산한다
+// 겹칠 레이어 — 모양은 모든 품종이 같다(기하가 같으므로). 색은 위의 공유 그라데이션이라 품종마다 defs 가 생기지 않는다.
+function overBody(g){
+  el('path',{d:'M5.2 -1.4 A 30 26 0 0 0 26 -37 Q 10 -20 5.2 -1.4 Z',fill:'url(#cShade)'},g);   // 오른쪽 아래 어두운면
+  el('ellipse',{cx:-10,cy:-36,rx:16,ry:12,fill:'url(#cLit)'},g);                               // 왼쪽 위 밝은면
+  el('path',{d:'M-26 -11 A 30 26 0 0 1 -28.2 -32.9',fill:'none',stroke:'rgba(255,246,228,.40)','stroke-width':2.4,'stroke-linecap':'round'},g);   // 왼쪽 반사광
+}
+function overHead(g){
+  el('path',{d:'M16 -44.3 A 32 32 0 0 0 30.1 -83 Q 12 -62 16 -44.3 Z',fill:'url(#cShade)'},g); // 오른쪽 뺨 어두운면
+  el('ellipse',{cx:-9,cy:-83,rx:17,ry:12,fill:'url(#cLit)'},g);                                // 이마 밝은면
+  el('path',{d:'M-32 -72 A 32 32 0 0 1 0 -104',fill:'none',stroke:'rgba(255,246,228,.44)','stroke-width':2.6,'stroke-linecap':'round'},g);        // 머리 반사광
+}
 function catShape(skin, mood, silhouette){
-  var S=SKINS[skin]||SKINS.tabby, outer=document.createElementNS(SVG,'g'), g=el('g',null,outer);
+  var S=SKINS[skin]||SKINS.tabby, T=TONE[skin]||TONE.tabby, outer=document.createElementNS(SVG,'g'), g=el('g',null,outer);
   if(S.scale) g.setAttribute('transform','scale('+S.scale+')');
-  var c=silhouette?'#3a3a44':S.body, line=silhouette?'#3a3a44':(S.line||'#6b4a2a'), eye=S.eye||line;
-  el('ellipse',{cx:0,cy:-24,rx:30,ry:26,fill:c,stroke:line,'stroke-width':3},g);
+  var c=silhouette?'#3a3a44':T.body, line=silhouette?'#3a3a44':T.line, eye=silhouette?line:(S.eye||line);
+  if(!silhouette) el('ellipse',{cx:0,cy:-2,rx:25,ry:6,fill:'url(#cDrop)'},g);   // 바닥에 닿는 부드러운 그림자 — 발 밑이 아니라 몸 아래라 기하와 무관하다
+  el('ellipse',{cx:0,cy:-24,rx:30,ry:26,fill:c,stroke:line,'stroke-width':3,'stroke-opacity':.92},g);
   if(S.bib && !silhouette) el('ellipse',{cx:0,cy:-18,rx:14,ry:18,fill:S.bib},g);
-  el('path',{d:'M26 -16 q 26 2 22 24 q -16 -4 -24 -14',fill:(S.mask&&!silhouette)?S.mask:c,stroke:line,'stroke-width':3},g);
-  el('circle',{cx:0,cy:-72,r:32,fill:c,stroke:line,'stroke-width':3},g);
-  var earC=(S.mask&&!silhouette)?S.mask:c;
+  el('path',{d:'M26 -16 q 26 2 22 24 q -16 -4 -24 -14',fill:(S.mask&&!silhouette)?mix(S.mask,UMBER,.12):c,stroke:line,'stroke-width':3,'stroke-opacity':.92},g);
+  if(!silhouette) overBody(g);
+  el('circle',{cx:0,cy:-72,r:32,fill:c,stroke:line,'stroke-width':3,'stroke-opacity':.92},g);
+  var earC=(S.mask&&!silhouette)?mix(S.mask,UMBER,.12):c;
   if(S.fold){ // 접힌 귀: 동그랗게 앞으로 덮인 작은 귀
-    el('path',{d:'M-30 -92 q4 -14 18 -8 q-4 8 -18 8 z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round'},g);
-    el('path',{d:'M30 -92 q-4 -14 -18 -8 q4 8 18 8 z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round'},g);
+    el('path',{d:'M-30 -92 q4 -14 18 -8 q-4 8 -18 8 z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round','stroke-opacity':.92},g);
+    el('path',{d:'M30 -92 q-4 -14 -18 -8 q4 8 18 8 z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round','stroke-opacity':.92},g);
   }else{
-    el('path',{d:'M-28 -90 L-22 -116 L-6 -98 Z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round'},g);
-    el('path',{d:'M28 -90 L22 -116 L6 -98 Z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round'},g);
+    el('path',{d:'M-28 -90 L-22 -116 L-6 -98 Z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round','stroke-opacity':.92},g);
+    el('path',{d:'M28 -90 L22 -116 L6 -98 Z',fill:earC,stroke:line,'stroke-width':3,'stroke-linejoin':'round','stroke-opacity':.92},g);
   }
+  // 실루엣(도감 미해금)은 단색 한 덩어리가 목적이라 겹칠 레이어를 일부러 넣지 않는다 — 넣으면 '아직 못 만난 칸' 신호가 흐려진다
   if(silhouette){ el('text',{x:0,y:-60,'font-size':30,'text-anchor':'middle',fill:'#f2f2f7'},g).textContent='?'; return outer; }
-  if(S.stripe){ el('path',{d:'M-12 -100 v10 M0 -103 v12 M12 -100 v10',stroke:S.stripe,'stroke-width':5,'stroke-linecap':'round'},g);
-    el('path',{d:'M-24 -30 q6 4 0 10 M24 -30 q-6 4 0 10',stroke:S.stripe,'stroke-width':4,fill:'none','stroke-linecap':'round'},g); }
-  if(S.patch){ el('path',{d:'M8 -98 a20 20 0 0 1 22 14 l-6 8 q-14 2 -20 -6 z',fill:'#e8a55f',opacity:.9},g);
-    el('circle',{cx:-16,cy:-56,r:9,fill:'#9a8d80',opacity:.85},g); }
-  if(S.mask) el('ellipse',{cx:0,cy:-60,rx:15,ry:12,fill:S.mask,opacity:.85},g);
+  overHead(g);
+  if(T.stripe){ el('path',{d:'M-12 -100 v10 M0 -103 v12 M12 -100 v10',stroke:T.stripe,'stroke-width':5,'stroke-linecap':'round','stroke-opacity':.9},g);
+    el('path',{d:'M-24 -30 q6 4 0 10 M24 -30 q-6 4 0 10',stroke:T.stripe,'stroke-width':4,fill:'none','stroke-linecap':'round','stroke-opacity':.9},g); }
+  if(S.patch){ el('path',{d:'M8 -98 a20 20 0 0 1 22 14 l-6 8 q-14 2 -20 -6 z',fill:'#dfa06a',opacity:.88},g);
+    el('circle',{cx:-16,cy:-56,r:9,fill:'#9d9185',opacity:.8},g); }
+  if(S.mask) el('ellipse',{cx:0,cy:-60,rx:15,ry:12,fill:mix(S.mask,UMBER,.12),opacity:.82},g);
   if(S.bib) el('ellipse',{cx:0,cy:-56,rx:13,ry:10,fill:S.bib},g);
-  el('circle',{cx:-13,cy:-50,r:4.5,fill:S.cheek||'#e89090',opacity:.8},g);
-  el('circle',{cx:13,cy:-50,r:4.5,fill:S.cheek||'#e89090',opacity:.8},g);
+  el('circle',{cx:-13,cy:-50,r:4.5,fill:S.cheek||'#e59a93',opacity:.75},g);
+  el('circle',{cx:13,cy:-50,r:4.5,fill:S.cheek||'#e59a93',opacity:.75},g);
   if(mood==='sad'){
     el('path',{d:'M-17 -66 l9 5 l-9 5 M17 -66 l-9 5 l9 5',stroke:eye,'stroke-width':3.5,fill:'none','stroke-linecap':'round'},g);
     el('path',{d:'M-5 -52 q5 -5 10 0',stroke:eye,'stroke-width':3,fill:'none','stroke-linecap':'round'},g);
@@ -3026,8 +3095,8 @@ function catShape(skin, mood, silhouette){
     el('path',{d:'M-19 -62 q7 -9 14 0 M5 -62 q7 -9 14 0',stroke:eye,'stroke-width':3.5,fill:'none','stroke-linecap':'round'},g);
     el('path',{d:'M-8 -52 q4 6 8 0 q4 6 8 0',stroke:eye,'stroke-width':3,fill:'none','stroke-linecap':'round'},g);
   }
-  el('path',{d:'M-46 -58 h-14 M-46 -50 h-12 M46 -58 h14 M46 -50 h12',stroke:eye,'stroke-width':2.5,opacity:.6},g);
-  if(S.crown) el('path',{d:'M-16 -104 l5 -16 l6 10 l5 -14 l5 14 l6 -10 l5 16 z',fill:'#ffd84a',stroke:'#b8860b','stroke-width':2.5,'stroke-linejoin':'round'},g);
+  el('path',{d:'M-46 -58 h-14 M-46 -50 h-12 M46 -58 h14 M46 -50 h12',stroke:eye,'stroke-width':2.5,opacity:.55},g);
+  if(S.crown) el('path',{d:'M-16 -104 l5 -16 l6 10 l5 -14 l5 14 l6 -10 l5 16 z',fill:'#f3cf5e',stroke:'#a8821c','stroke-width':2.5,'stroke-linejoin':'round'},g);
   return outer;
 }
 
@@ -3035,7 +3104,7 @@ function catShape(skin, mood, silhouette){
 // 다른 고양이들을 구출해 가는 고양이 — 나사드라이버를 든 고등어 태비. 그림 결은 도감 고양이(catShape)와 같게 두고
 // 스카프 한 장 + 앞발에 쥔 드라이버만 더한다(32~44px 에서도 드라이버가 보이게 축을 길게, 장식은 더 안 넣는다).
 function heroCat(){
-  var outer=catShape('mackerel','brave'), g=outer.firstChild, S=SKINS.mackerel, line=S.line||'#6b4a2a';
+  var outer=catShape('mackerel','brave'), g=outer.firstChild, S=TONE.mackerel, line=TONE.mackerel.line;   // S 를 토닝된 값으로 — 쥔 앞발이 몸과 같은 색이어야 한다
   el('path',{d:'M-25 -47 q25 11 50 0 q-1 8 -3 11 q-22 8 -44 0 q-2 -3 -3 -11 z',fill:'#e2584c',stroke:line,'stroke-width':2.6,'stroke-linejoin':'round'},g);
   el('path',{d:'M-20 -36 l-9 17 l11 -3 l2 -13 z',fill:'#cf4a40',stroke:line,'stroke-width':2.4,'stroke-linejoin':'round'},g);   // 스카프 끝
   var d=el('g',{'class':'sdriver',transform:'translate(-29 -21) rotate(-23)'},g);   // 비스듬히 세워 든 나사드라이버(손잡이는 스카프와 다른 파랑)
@@ -3205,8 +3274,10 @@ function silProp(g){ [].forEach.call(g.querySelectorAll('.prop *'),function(n){
 // 조합 하나를 그린다(ci 가 없으면 옛 저장·도우미 고양이처럼 품종만 그린다)
 function catWith(ci,mood,sil){
   var c=COMBOS[ci]; if(!c) return catShape('tabby',mood,sil);
-  var outer=catShape(c[1],mood,sil), g=outer.firstChild, S=SKINS[c[1]]||SKINS.tabby, P=PROPS[c[0]];
-  if(P) P.d(g,S,S.line||'#6b4a2a');
+  var outer=catShape(c[1],mood,sil), g=outer.firstChild, T=TONE[c[1]]||TONE.tabby, P=PROPS[c[0]];
+  // 소품에 토닝된 값을 넘긴다 — propPaw 가 S.body 로 앞발을 칠하고 소품 10개가 line 을 테두리로 쓴다.
+  // 넘기지 않으면 앞발이 옛 몸색, 소품 테두리가 옛 검정으로 남아 고양이와 어긋난다.
+  if(P) P.d(g,T,T.line);
   if(sil) silProp(g);
   return outer;
 }
@@ -3581,8 +3652,13 @@ function tutNudge(){
 
 // ==================== 💡 힌트 ====================
 // 지금 판에서 솔버(core.js — 게임과 같은 규칙)를 돌려 첫 수를 발바닥으로 2초 남짓 보여 준다. 무료, 스테이지당 3번(되돌리기로는 안 돌아옴).
-// 안 풀리면 기록을 뒤에서부터 훑어 풀리는 가장 가까운 지점을 알려 준다. 휴대폰이 멈추지 않게 30ms씩 나눠 돌리고, 다 해서 5초를 넘기면 '찾지 못했어요'(횟수는 그대로)
-var HINT={ N:3, CAP:20000, SLICE:30, BUDGET:9000, SHOW:2600 };   // BUDGET: 느린 폰에서도 어려운 판 첫 수를 찾을 틈(PC 실측 최악 1.4초, 4배 느린 폰 기준 5.6초)
+// 안 풀리면 기록을 뒤에서부터 훑어 풀리는 가장 가까운 지점을 알려 준다. 휴대폰이 멈추지 않게 30ms씩 나눠 돌리고, 다 해서 9초(BUDGET)를 넘기면 '찾지 못했어요'(횟수는 그대로)
+var HINT={ N:3, CAP:40000, SLICE:30, BUDGET:9000, SHOW:2600 };   // BUDGET: 느린 폰에서도 어려운 판 첫 수를 찾을 틈(PC 실측 최악 1.4초, 4배 느린 폰 기준 5.6초)
+// CAP 은 걸음(expanded) 한도다 — 시간 상한은 BUDGET·SLICE 가 쥔다. 20000 이던 것을 40000 으로 올렸다(12-07):
+// 첫 수 탐색 걸음은 100판 중앙값 112 인데 S72 만 19839 로, 옛 한도 20000 에 여유가 161걸음(0.8%)뿐이었다(2위 S87 은 9697).
+// 넘으면 풀리는 판인데 '첫 수를 못 찾음' 이 된다. 한도는 못 푸는 판에서만 일하므로 S72 는 어느 한도에서도 19839 걸음에 끝난다 —
+// 전체 탐색도 한도 20000·40000 에서 걸음 수가 완전히 같았다(S72 13970 · S78 1770 · S87 505 · S90 798 · S100 1194). 즉 올리는 비용이 0 이다.
+// 근거와 재는 도구는 작업중/S72찾은것.md
 function hintMove(){ var h=G.hintShow; return h && !G.won && G.st===h.st && Date.now()<h.until && G.st.occ[h.m[0]] ? h.m : null; }
 function syncHint(){
   var b=$('hintBtn'); b.hidden=isTut();   // 튜토리얼 두 판은 발바닥이 대신 안내한다
@@ -3593,7 +3669,9 @@ function syncHint(){
 function stopHint(){ if(G && G.hintRun){ G.hintRun=false; syncHint(); } }
 // cands[i] = i수 전 상태. 처음으로 풀리는 { n:i, path } 를 done 에 넘긴다(못 찾거나 시간이 다 되면 null)
 // 자리마다 두 번 본다 — (1) 가지치기 솔버: 판자를 잡고 있는 나사만 옮긴다. 건전해서(찾은 해법은 늘 유효) 뒤 판에서도 1.5초 안에 첫 수가 나온다.
-// (2) 그래도 못 찾으면 전체 탐색 — '못 푼다'를 단정하는 자리에만 쓴다. 뒤 판(78·90·100판)은 전체 탐색만으로는 CAP·BUDGET 안에 못 끝난다.
+// (2) 그래도 못 찾으면 전체 탐색 — '못 푼다'를 단정하는 자리에만 쓴다.
+// (12-07 재 봄: 시작 상태에서는 78·90·100판도 전체 탐색이 CAP 안에 끝난다 — 각각 1770·798·1194 걸음. 옛 주석의 '못 끝난다' 는 레벨이 바뀐 뒤 갱신되지 않은 것으로 보인다.
+//  다만 막힘 창이 쓰는 '판 도중 상태' 는 시작 상태보다 비쌀 수 있어 (2) 는 그대로 둔다.)
 function hintSearch(cands,done,tok,key,opt){
   var g0=G, t0=Date.now(), i=0, full=false, run=null; key=key||'hintRun';
   var SL=(opt&&opt.slice)||HINT.SLICE, GAP=(opt&&opt.gap)||0, BUD=(opt&&opt.budget)||HINT.BUDGET;   // opt: 막힘 창 뒤에서 조용히 돌 때는 짧게 쉬어 가며(화면·배터리에 티 안 나게) 일찍 포기   // key: 어느 표식으로 끊을지(힌트 버튼은 hintRun, 막힘 창의 '몇 수 전'은 stuckRun)
@@ -4434,7 +4512,8 @@ function midRead(){
     ms:Math.max(0,parseInt(M.ms,10)||0), bk:midCats(M.bk), bs:midCats(M.bs),
     rs:midNums(M.rs), rv:midNums(M.rv), us:midNums(M.us),
     gn:Math.max(0,parseInt(M.gn,10)||0), nd:midStrs(M.nd).filter(function(k){ return CKEY[k]!=null; }), pd:midNums(M.pd), dx:midStrs(M.dx),
-    fl:[!!(M.fl&&M.fl[0]),!!(M.fl&&M.fl[1]),!!(M.fl&&M.fl[2])], ud:!!M.ud };
+    fl:[!!(M.fl&&M.fl[0]),!!(M.fl&&M.fl[1]),!!(M.fl&&M.fl[2])], ud:!!M.ud,
+    ub:Math.max(0,parseInt(M.ub,10)||0) };   // 되돌린 횟수 — 이 줄이 없어 applyMid 의 M.ub 가 늘 undefined 였다(머리줄 ↩N 이 새로고침마다 0)
 }
 // 저장된 자리를 지금 판에 덮어씌운다(startStage 안에서 — 숨은 구멍 목록은 판 시작 상태로 이미 재 뒀다)
 function applyMid(M){
@@ -4444,7 +4523,7 @@ function applyMid(M){
   M.rv.forEach(function(h){ G.revealed[h]=true; });
   M.us.forEach(function(h){ G.used[h]=true; });
   G.hidHint=M.fl[0]; G.catHint=M.fl[1]; G.swingHint=M.fl[2];
-  G.dexCarry=M.dx.slice(); G.spent=M.ms; G.midSaved=true; G.backed=!!M.ud; G.undos=Math.max(0,parseInt(M.ub,10)||0);
+  G.dexCarry=M.dx.slice(); G.spent=M.ms; G.midSaved=true; G.backed=!!M.ud; G.undos=M.ub;
   LS.basketStart=M.bs.map(copyCat);
 }
 function startMid(M){
@@ -5055,6 +5134,9 @@ window.__nr={ state:function(){ return G; }, level:function(){ return L; },
   star:function(){ return JSON.parse(JSON.stringify(STAR)); }, starBest:function(){ return bestOf(L); },
   starOf:function(no){ var r=starRead(no); return r && [r.k,r.m]; },
   starClear:function(){ STAR={}; store(STARK,''); },
+  // 그림 결 검사용 — 토닝표와, 실제로 그려진 고양이의 마크업(공유 그라데이션 참조 수를 센다)
+  tone:function(){ return JSON.parse(JSON.stringify(TONE)); },
+  catDraw:function(skin,mood,sil){ return new XMLSerializer().serializeToString(catShape(skin,mood,sil)); },
   // 도감 조합 검사용
   combos:function(){ return COMBOS.map(function(c,i){ return { prop:c[0], breed:c[1], key:comboKey(i), name:comboName(i), no:firstNoOf(i) }; }); },
   roadc:function(){ return JSON.parse(JSON.stringify(ROADC)); },

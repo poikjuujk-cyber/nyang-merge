@@ -422,6 +422,21 @@ class Cdp {
   truthy('도감 띠 10칸', (await c.ev(`document.querySelectorAll('#chainRow .cell').length`)) === 10);
   truthy('아이템 버튼 3개 + 상점 문', (await c.ev(`document.querySelectorAll('.items button.item').length`)) === 4);
 
+  // ---------- 10b. 아케이드 허브로 나가는 숏컷 ----------
+  // 누르는 검사는 일부러 안 한다 — 누르면 검사 페이지가 진짜 아케이드로 떠나 뒤 검사가 전부 날아간다.
+  log('\n[10b] 허브 숏컷');
+  truthy('허브 버튼이 보인다', await vis('#hubBtn'));
+  eq('허브 버튼 글자', await txt('#hubBtn'), '← 아케이드');
+  truthy('스크린리더 이름이 있다', !!(await c.ev(`document.getElementById('hubBtn').getAttribute('aria-label')`)));
+  truthy('아케이드 주소가 코드에 있다', /location\.href\s*=\s*'https:\/\/jelly-arcade\.pages\.dev\/'/.test(srcHtml));
+  const hubH = await c.ev(`Math.round(document.getElementById('hubBtn').getBoundingClientRect().height)`);
+  truthy('손가락이 닿는 크기', hubH >= 40, '높이 ' + hubH);
+  // 443줄 상점 문 검사와 같은 방식의 쌍둥이 — 그 탐침은 #shopDoor 만 토글해서 이 버튼을 못 본다.
+  const ctlHub = await c.ev(`(function(){var c=document.querySelector('.controls'), h=document.getElementById('hubBtn');
+    var a=Math.round(c.getBoundingClientRect().height); h.style.display='none';
+    var b=Math.round(c.getBoundingClientRect().height); h.style.display=''; return [a,b];})()`);
+  truthy('허브 버튼 때문에 아랫줄이 한 줄 더 늘지 않는다', Math.abs(ctlHub[0] - ctlHub[1]) < 10, ctlHub.join(' / '));
+
   // ---------- 11. 금화 그림 / 폰 폭 ----------
   log('\n[11] 금화 그림과 폰 폭');
   await load({ ls: { nyang_gold: '1234', nyang_gold_init: '1' } });
