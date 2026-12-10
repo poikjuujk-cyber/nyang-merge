@@ -83,20 +83,30 @@
     align-items:center; justify-content:center; font-size:1.6rem; background:var(--bg); border:1px dashed var(--line); }
 
   footer{ margin-top:34px; text-align:center; font-size:.72rem; color:var(--muted); line-height:1.8; }
+
+  /* 언어 버튼 — 지금 언어가 아니라 '바꿀 언어'를 적는다(영어 화면에서는 '한국어'). */
+  .lang{ position:fixed; z-index:5; right:12px; top:max(10px, env(safe-area-inset-top,0px));
+    font:inherit; font-size:.74rem; color:var(--muted); background:var(--panel);
+    border:1px solid var(--line); border-radius:999px; padding:6px 13px; cursor:pointer;
+    box-shadow:0 2px 0 var(--shadow); transition:color .12s ease; }
+  .lang:hover{ color:var(--fg); }
+  .lang:focus-visible{ outline:3px solid var(--accent-2); outline-offset:2px; }
 </style>
+
+<button class="lang" id="lang" type="button" data-i18n="lang">English</button>
 
 <div class="wrap">
   <header>
     <div class="logo">jelly-arcade</div>
-    <div class="tag">직접 만든 게임을 한 곳에 — 젤리 오락실</div>
+    <div class="tag" data-i18n="tag">직접 만든 게임을 한 곳에 — 젤리 오락실</div>
   </header>
 
   <div class="grid">
     <a class="card" href="nyang-merge/">
       <img src="nyang-merge/icon.png" width="60" height="60" alt="">
       <div>
-        <div class="nm">냥냥 머지</div>
-        <div class="ds">같은 고양이끼리 합쳐서 고등어까지. 한 손으로 즐기는 수박게임</div>
+        <div class="nm" data-i18n="merge.nm">냥냥 머지</div>
+        <div class="ds" data-i18n="merge.ds">같은 고양이끼리 합쳐서 고등어까지. 한 손으로 즐기는 수박게임</div>
       </div>
       <span class="go" aria-hidden="true">›</span>
     </a>
@@ -104,8 +114,8 @@
     <a class="card" href="nyang-rescue/">
       <img src="nyang-rescue/icon.png" width="60" height="60" alt="">
       <div>
-        <div class="nm">냥냥 구출</div>
-        <div class="ds">나사를 풀어 판자를 치우고 고양이를 구해요. 길 100판 나사 퍼즙</div>
+        <div class="nm" data-i18n="rescue.nm">냥냥 구출</div>
+        <div class="ds" data-i18n="rescue.ds">나사를 풀어 판자를 치우고 고양이를 구해요. 길 100판 나사 퍼즐</div>
       </div>
       <span class="go" aria-hidden="true">›</span>
     </a>
@@ -113,13 +123,84 @@
     <a class="card" href="nyang-sendoff/">
       <img src="nyang-sendoff/icon.png" width="60" height="60" alt="">
       <div>
-        <div class="nm">냥냥 배웅</div>
-        <div class="ds">버스를 꺼내 승강장에 세우면 그 동네 고양이가 올라타요. 3D 퍼즐 20판</div>
+        <div class="nm" data-i18n="sendoff.nm">냥냥 배웅</div>
+        <div class="ds" data-i18n="sendoff.ds">버스를 꺼내 승강장에 세우면 그 동네 고양이가 올라타요. 3D 퍼즐 20판</div>
       </div>
       <span class="go" aria-hidden="true">›</span>
     </a>
   </div>
 
-  <footer>게임이 하나씩 늘어납니다 🐾</footer>
+  <footer data-i18n="foot">게임이 하나씩 늘어납니다 🐾</footer>
 </div>
+
+<script>
+// 허브의 한국어·영어 문자열 표와 전환 장치.
+// jelly_lang 은 jelly_cid·jelly_nick 과 같은 자리의 유니버스 공용 키다 — 게임에도 그대로 이어 쓴다.
+(function () {
+  var T = {
+    ko: {
+      title: 'jelly-arcade — 젤리 오락실',
+      tag: '직접 만든 게임을 한 곳에 — 젤리 오락실',
+      'merge.nm': '냥냥 머지',
+      'merge.ds': '같은 고양이끼리 합쳐서 고등어까지. 한 손으로 즐기는 수박게임',
+      'rescue.nm': '냥냥 구출',
+      'rescue.ds': '나사를 풀어 판자를 치우고 고양이를 구해요. 길 100판 나사 퍼즐',
+      'sendoff.nm': '냥냥 배웅',
+      'sendoff.ds': '버스를 꺼내 승강장에 세우면 그 동네 고양이가 올라타요. 3D 퍼즐 20판',
+      foot: '게임이 하나씩 늘어납니다 🐾',
+      lang: 'English'
+    },
+    en: {
+      title: 'jelly-arcade — a tiny game arcade',
+      tag: 'Handmade games, all in one place',
+      'merge.nm': 'Nyang Merge',
+      'merge.ds': 'Merge matching cats up to the mackerel tabby — a one-handed drop-and-merge puzzle',
+      'rescue.nm': 'Nyang Rescue',
+      'rescue.ds': 'Unscrew the bolts, clear the planks, free the cats. 100 screw-puzzle levels',
+      'sendoff.nm': 'Nyang Sendoff',
+      'sendoff.ds': 'Park the bus at the stop and the local cats hop aboard. 20 levels of 3D puzzle',
+      foot: 'More games, one at a time 🐾',
+      lang: '한국어'
+    }
+  };
+
+  function pick() {
+    // 자체검사 하네스가 박는 강제값이 가장 먼저다 — 검사가 브라우저 언어에 흔들리면 안 된다.
+    if (window.__lang === 'ko' || window.__lang === 'en') return window.__lang;
+    var s = null; try { s = localStorage.getItem('jelly_lang'); } catch (e) {}
+    if (s === 'ko' || s === 'en') return s;      // 사람이 직접 고른 값은 자동 감지를 이긴다
+    // navigator.language 하나만 보면 안 된다 — 그건 브라우저 UI 언어라서,
+    // 영어 UI 크롬을 쓰는 한국인(한국에서 드물지 않다)이 영어로 뒤집힌다.
+    // 목록 어디에도 한국어가 없을 때만 영어로 간다.
+    var L = navigator.languages || (navigator.language ? [navigator.language] : []);
+    for (var i = 0; i < L.length; i++) {
+      // 'ko' 로 시작하는지만 보면 안 된다 — 'kok'(콘칸어)가 한국어로 오인된다.
+      var c = String(L[i]).toLowerCase();
+      if (c === 'ko' || c.indexOf('ko-') === 0) return 'ko';
+    }
+    // 신호가 아예 없으면(지문방지로 목록이 비는 경우) 이 사이트의 원래 언어인 한국어로 둔다.
+    return L.length ? 'en' : 'ko';
+  }
+
+  var lang = pick();
+
+  function apply() {
+    var d = T[lang] || T.ko;
+    var n = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < n.length; i++) {
+      var k = n[i].getAttribute('data-i18n');
+      if (d[k] != null) n[i].textContent = d[k];
+    }
+    document.documentElement.lang = lang;
+    document.title = d.title;
+  }
+
+  apply();
+  document.getElementById('lang').addEventListener('click', function () {
+    lang = (lang === 'ko') ? 'en' : 'ko';
+    try { localStorage.setItem('jelly_lang', lang); } catch (e) {}
+    apply();
+  });
+})();
+</script>
 </html>
