@@ -57,6 +57,9 @@ function metaFor(t) {
     '<meta name="theme-color" content="#241c15" media="(prefers-color-scheme: dark)">',
     '<link rel="icon" href="' + t.icon + '" type="image/png">',
     '<link rel="apple-touch-icon" href="' + t.icon + '">',
+  // Cloudflare 웹 분석 비콘. 소스가 아니라 이 웹빌드에만 둔다 —
+  // 아티팩트와 로컬 자체검사에서는 뜨면 안 되고, 집계 대상은 jelly-arcade.pages.dev 뿐이다.
+  "<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"c31578caf27d45b99e371e4113e48fb9\"}'></script>",
   ].join('\n');
 }
 
