@@ -47,6 +47,9 @@ body{margin:0;background:var(--bg);color:var(--ink);
 .chip b{font-variant-numeric:tabular-nums}
 .hub{color:var(--ink2);text-decoration:none;font-size:13px;background:var(--card);
   border-radius:999px;padding:3px 9px;box-shadow:var(--shadow)}
+/* 설정 토글 — 꺼진 것은 흐리게. .btn 을 그대로 쓰되 켬/끔만 덧칠한다 */
+.setbtn.setoff{opacity:.45}
+.setbtn.setoff .mk{filter:grayscale(1)}
 
 /* ---- 로터리 (승객 고리) ----
    고양이는 한 줄로 서서 돌고 **입구를 지나는 앞 3마리만** 탄다. 그 셋을 길 색으로 가른다.
@@ -177,6 +180,7 @@ body{margin:0;background:var(--bg);color:var(--ink);
   <div id="mapv">
     <div class="top">
       <span class="name">냥냥 배웅</span><span class="grow"></span>
+      <button class="hub" id="bset" style="border:0;cursor:pointer" aria-label="소리와 진동 설정">⚙️</button>
       <button class="hub" id="brank" style="border:0;cursor:pointer">🏆 랭킹</button>
       <span class="chip">🪙 <b id="mgold">0</b></span>
       <a class="hub" href="https://jelly-arcade.pages.dev/">← 아케이드</a>
@@ -1459,6 +1463,259 @@ var UNDO_FREE = 3;      // 판당 무료 되돌리기 (사용자 결정 12-07)
 var UNDO_COST = 1;      // 그 뒤 1수당 금화
 var HELP_BUDGET = 3;    // 힌트와 '맞나요?' 가 같이 쓰는 판당 예산
 
+// ---------------------------------------------------------------- 소리 (웹오디오 합성)
+// 아티팩트는 외부 음원을 못 불러온다 → mp3 를 싣지 않고 그 자리에서 음을 찍는다(2호와 같은 방식).
+// 저장 키는 sendoff_* 다. 2호의 rescue_* 를 그대로 베끼면 같은 오리진이라 2호의 음소거까지 같이 바뀐다.
+var AC = null, MASTER = null, NOISE = null, JIT = 1, muted = store('sendoff_mute') === '1';
+// 아이폰: 웹 소리를 '주변음'으로 취급해 측면 무음 스위치에 막히고, 앱 전환 뒤 'interrupted' 로 멈춘다(1호에서 찾은 원인)
+var silentEl = null;
+function silentWav() {
+  var n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), i;
+  function w(o, t) { for (var k = 0; k < t.length; k++) b[o + k] = t.charCodeAt(k); }
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true);
+  v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  var t = ''; for (i = 0; i < b.length; i++) t += String.fromCharCode(b[i]);
+  return 'data:audio/wav;base64,' + btoa(t);
+}
+function toPlayback() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try {
+    if (!silentEl) {
+      silentEl = document.createElement('audio'); silentEl.setAttribute('playsinline', '');
+      silentEl.loop = true; silentEl.volume = 0.02; silentEl.src = silentWav();
+      document.body.appendChild(silentEl);
+    }
+    if (silentEl.paused) { var p = silentEl.play(); if (p && p['catch']) p['catch'](function () {}); }
+  } catch (e) {}
+}
+function ac() {
+  if (!AC) {
+    if (!muted) toPlayback();                 // AudioContext 를 만들기 '전에' 세션 종류부터
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      // 아이폰은 사용자가 누른 그 순간에 실제로 뭔가 내보내야 오디오가 깨어난다(1샘플 무음)
+      var buf = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource();
+      src.buffer = buf; src.connect(AC.destination); src.start(0);
+    } catch (e) {}
+    // 모든 소리는 master(Gain) → 압축기 → 스피커. 겹쳐도 찢어지지 않게. 못 만들면 그냥 스피커로
+    try {
+      var m = AC.createGain(), cp = AC.createDynamicsCompressor(); m.gain.value = .9;
+      cp.threshold.value = -18; cp.knee.value = 12; cp.ratio.value = 4;
+      cp.attack.value = .003; cp.release.value = .25;
+      m.connect(cp); cp.connect(AC.destination); MASTER = m;
+    } catch (e) { MASTER = null; }
+  }
+  if (AC && AC.state !== 'running' && !document.hidden) { if (!muted) toPlayback(); try { AC.resume(); } catch (e) {} }
+  else if (AC && !muted && silentEl && silentEl.paused && !document.hidden) toPlayback();
+  return AC;
+}
+// 음소거·백그라운드: 무음 루프를 멈추고 세션을 기본값으로(다른 앱 소리를 계속 막지 않게)
+function quietSession() {
+  try { if (silentEl) silentEl.pause(); } catch (e) {}
+  try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {}
+}
+// 차고는 pointerdown 이라 아이폰에서 '사용자 동작'으로 안 쳐준다 → 손을 뗄 때·클릭 때도 깨운다.
+// passive 라 기존 핸들러의 preventDefault 를 막지 않는다.
+['touchend', 'click'].forEach(function (t) {
+  document.addEventListener(t, function () { if (AC) ac(); bgmWake(); }, { capture: true, passive: true });
+});
+document.addEventListener('visibilitychange', function () {
+  if (!AC) return;
+  try {
+    if (document.hidden) { bgmStop(); AC.suspend(); quietSession(); }
+    else { if (!muted) toPlayback(); if (AC.state !== 'running') AC.resume(); bgmWake(); }
+  } catch (e) {}
+});
+// 진동(안드로이드만) — **음소거와 따로** 끈다. 진동은 소리의 대안이라 서로 묶으면
+// '소리는 두고 진동만 끄기' 가 안 된다(2호가 일부러 고친 것).
+var VIBK = 'sendoff_vib', vibOn = store(VIBK) !== '0';
+var CANVIB = (typeof navigator !== 'undefined' && !!navigator.vibrate);   // 아이폰·PC 는 아예 안 되므로 버튼을 숨긴다
+function buzz(p) { if (!vibOn || !CANVIB) return; try { navigator.vibrate(p); } catch (e) {} }
+function out(c) { return MASTER || c.destination; }
+function tone(f0, f1, dur, type, vol, when) {
+  var c = ac(); if (!c || muted || c.state !== 'running') return;
+  var t = c.currentTime + (when || 0);
+  var o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; f0 *= JIT; f1 *= JIT;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .15, t + .015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out(c)); o.start(t); o.stop(t + dur + .05);
+}
+// 노이즈(1초 화이트노이즈를 한 번 만들어 두고 재사용) + bandpass — 덜컹·발소리·바람
+function noise(freq, q, dur, vol, when) {
+  var c = ac(); if (!c || muted || c.state !== 'running') return;
+  var t = c.currentTime + (when || 0);
+  if (!NOISE) {
+    NOISE = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    var d = NOISE.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  var s2 = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s2.buffer = NOISE; f.type = 'bandpass'; f.frequency.value = freq * JIT; f.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s2.connect(f); f.connect(g); g.connect(out(c)); s2.start(t, Math.random() * .5); s2.stop(t + dur + .02);
+}
+// 배웅의 소리는 버스와 고양이다 — 2호의 나사·판자 소리를 그대로 쓰면 그림과 어긋난다.
+var snd = {
+  out:   function () { tone(110, 170, .14, 'sawtooth', .05); noise(600, .9, .08, .12); buzz(10); },           // 시동 '부릉'
+  park:  function () { noise(220, 1.2, .09, .3); tone(150, 95, .12, 'sine', .12);                            // 덜컹(서스펜션)
+                       tone(420, 300, .05, 'square', .03, .02); buzz(14); },
+  bas:   function () { tone(520, 780, .1, 'triangle', .07); tone(780, 1040, .09, 'triangle', .05, .08); },    // 바구니가 열린다
+  walk:  function () { noise(1400, 2.5, .035, .08); },                                                       // 발소리
+  // 한 수에 여러 마리가 120ms 간격으로 탄다 — 같은 소리를 겹치면 뭉개지므로 2반음씩 올린다
+  board: function (k) { var r = Math.pow(2, 2 * (k || 0) / 12);
+                        tone(660 * r, 900 * r, .1, 'sine', .1); tone(900 * r, 620 * r, .14, 'sine', .08, .09); buzz(8); },
+  left:  function () { tone(520, 520, .1, 'triangle', .09); tone(660, 660, .14, 'triangle', .09, .1);         // 경적 두 번
+                       tone(190, 120, .42, 'sawtooth', .05, .06); buzz([14, 50, 14]); },                      // 멀어지는 엔진
+  deny:  function () { tone(190, 140, .16, 'square', .07); buzz([25, 40, 25]); },                             // 차고가 막혔다
+  full:  function () { tone(330, 250, .1, 'square', .06); tone(250, 190, .12, 'square', .06, .1);             // 승강장이 꽉 찼다
+                       buzz([18, 36, 18]); },                                                                 // — 막힘과 다른 그림
+  win:   function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, f, .17, 'triangle', .13, i * .1); });
+                       [523, 659, 784].forEach(function (f) { tone(f, f, .55, 'triangle', .08, .56); });
+                       tone(660, 900, .12, 'sine', .1, 1.0); tone(900, 620, .18, 'sine', .1, 1.12);           // 마지막에 야옹
+                       buzz([20, 40, 20, 40, 40]); },
+  stuck: function () { tone(300, 150, .4, 'triangle', .07); tone(200, 100, .5, 'sine', .05, .12); buzz([30, 60, 30]); },
+  undo:  function () { tone(700, 440, .12, 'triangle', .07); buzz(10); },
+  coin:  function () { tone(900, 1400, .09, 'triangle', .1); },
+  hint:  function () { tone(880, 1320, .12, 'triangle', .09); tone(1320, 1760, .13, 'triangle', .07, .1); buzz([10, 30, 10]); },
+  ui:    function () { tone(1100, 860, .03, 'square', .04); },
+  open:  function () { tone(760, 1140, .11, 'triangle', .06); },
+  // 움직임 줄이기에서는 박자가 통째로 사라진다 — 그때는 소리가 유일한 피드백이라 한 방으로 요약한다
+  quick: function (n) { tone(150, 95, .1, 'sine', .1); if (n > 0) tone(660, 900, .1, 'sine', .08, .06); buzz(12); }
+};
+// 소리마다 음높이를 ±4% 흔든다 — 같은 소리가 반복돼도 기계처럼 들리지 않게.
+// 덤으로 '무엇이 몇 번 불렸는가' 를 적어 둔다 — 헤드리스 검사는 소리를 들을 수 없어서
+// 호출 장부가 유일한 검증 수단이다. muted 여부와 상관없이 센다(의도는 기록된다).
+var sndLog = {};
+Object.keys(snd).forEach(function (k) {
+  var f = snd[k];
+  snd[k] = function () {
+    sndLog[k] = (sndLog[k] || 0) + 1;
+    JIT = 1 + (Math.random() * 2 - 1) * .04;
+    try { return f.apply(null, arguments); } finally { JIT = 1; }
+  };
+});
+
+// ---------------------------------------------------------------- 배경음악
+// 2호의 멜로디를 가져오지 않았다 — 2호는 한 판을 길게 붙잡고 푸는 퍼즐이고, 배웅은 버스를 보내는
+// 짧은 수의 반복이다. 3도로 둥글게 오르내리는 5음계로 짜고, 16칸 묶음 넷(A-A'-B-A'')을 이어
+// 붙인 뒤 한 바퀴마다 끝 묶음만 바꾼다(alt) — 같은 멜로디가 금방 돌아오지 않게.
+//   지도   0.36초 × 64칸 = 23.0초 루프(변주까지 46.1초)   느긋하게 돌아다니는 동네
+//   판     0.52초 × 64칸 = 33.3초 루프(변주까지 66.6초)   가장 조용하고 비어 있다. 생각을 방해하지 않게
+//   승리   0.30초 × 32칸 =  9.6초 루프                    팡파르가 지나간 1.6초 뒤에 들어온다
+// 음량: 효과음이 0.03~0.30 인데 BGM 은 멜로디 0.022~0.026 · 베이스 0.028~0.036 —
+// 한 자리 낮게 잡아 효과음을 잡아먹지 않게 했다.
+var BGMK = 'sendoff_bgm';
+var BGM = { on: store(BGMK) !== '0', scene: '', timer: null, sw: null, next: 0, step: 0, cyc: 0, bus: null, n: 0,
+  os: [],      // 예약해 둔 oscillator — 곡을 바꿀 때 꼬리까지 끊으려고 들고 있는다
+  pos: {} };   // 자리마다 어디까지 들었는지 — 지도↔판을 오갈 때 늘 맨 앞으로 안 돌아가게
+function bgmHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function bgmTune(o) { o.mel = [].concat.apply([], o.secs); o.len = o.mel.length; return o; }
+var TUNES = {
+  map: bgmTune({ step: .36, bstep: 4, type: 'triangle', vol: .026, btype: 'sine', bvol: .034,
+    secs: [ [67, 0, 69, 0, 72, 0, 0, 69, 67, 0, 64, 0, 67, 0, 0, 0],
+            [67, 0, 69, 0, 72, 0, 74, 0, 76, 0, 72, 0, 69, 0, 0, 0],
+            [74, 0, 72, 0, 69, 0, 67, 0, 64, 0, 67, 0, 69, 0, 0, 0],
+            [72, 0, 69, 0, 67, 0, 64, 0, 62, 0, 64, 0, 60, 0, 0, 0] ],
+    alt: [76, 0, 74, 0, 72, 0, 69, 0, 67, 0, 69, 0, 72, 0, 0, 0],
+    bass: [48, 55, 52, 55, 48, 55, 53, 55, 45, 52, 50, 52, 43, 50, 48, 0] }),
+  play: bgmTune({ step: .52, bstep: 8, type: 'sine', vol: .022, btype: 'sine', bvol: .028,
+    secs: [ [64, 0, 0, 0, 67, 0, 0, 0, 69, 0, 0, 0, 0, 0, 0, 0],
+            [62, 0, 0, 0, 67, 0, 0, 0, 72, 0, 0, 0, 0, 0, 0, 0],
+            [71, 0, 0, 0, 69, 0, 0, 0, 67, 0, 0, 0, 64, 0, 0, 0],
+            [67, 0, 0, 0, 64, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0] ],
+    alt: [72, 0, 0, 0, 69, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0],
+    bass: [48, 0, 45, 0, 53, 0, 43, 0] }),
+  win: bgmTune({ step: .3, bstep: 4, type: 'triangle', vol: .024, btype: 'sine', bvol: .036, delay: 1.6,
+    secs: [ [72, 0, 76, 0, 79, 0, 0, 0, 81, 0, 79, 0, 76, 0, 0, 0],
+            [74, 0, 77, 0, 81, 0, 0, 0, 79, 0, 76, 0, 72, 0, 0, 0] ],
+    bass: [60, 55, 57, 52, 62, 55, 53, 55] })
+};
+// 한 바퀴(cyc)마다 끝 묶음을 alt 로 바꾼다
+function bgmNote(T, i, cyc) {
+  var at = T.len - (T.alt ? T.alt.length : 0);
+  return (T.alt && cyc % 2 === 1 && i >= at) ? T.alt[i - at] : T.mel[i];
+}
+// BGM 전용 버스 → master → 압축기 → 스피커. 곡 전체를 이 버스 하나로 페이드한다
+function bgmBus() {
+  if (!AC) return null;
+  if (!BGM.bus) { try { var g = AC.createGain(); g.gain.value = 0; g.connect(out(AC)); BGM.bus = g; } catch (e) { return null; } }
+  return BGM.bus;
+}
+function bgmFade(to, dur) {
+  var g = bgmBus(); if (!g) return;
+  try { var t = AC.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(to, t + dur); } catch (e) {}
+}
+function bgmTone(f, t, dur, type, vol) {
+  var g = bgmBus(); if (!g) return;
+  try {
+    var o = AC.createOscillator(), a = AC.createGain(); o.type = type; o.frequency.value = f;
+    a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(vol, t + .06);
+    a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(a).connect(g); o.start(t); o.stop(t + dur + .05); BGM.n++;
+    BGM.os.push(o); o.onended = function () { var k = BGM.os.indexOf(o); if (k >= 0) BGM.os.splice(k, 1); };
+  } catch (e) {}
+}
+// 180ms 마다 깨어나 0.6초 앞까지 예약한다 — 음 하나하나를 setTimeout 으로 치지 않는다
+function bgmTick() {
+  var T = TUNES[BGM.scene];
+  if (!T || !AC || !BGM.on || muted || document.hidden || AC.state !== 'running') return;
+  if (BGM.next < AC.currentTime - .5) BGM.next = AC.currentTime + .05;   // 돌아온 뒤 밀린 박은 버린다
+  while (BGM.next < AC.currentTime + .6) {
+    var i = BGM.step % T.len, m = bgmNote(T, i, BGM.cyc);
+    if (m) {
+      var k = 1; while (k < 8 && !bgmNote(T, (i + k) % T.len, BGM.cyc)) k++;   // 뒤에 쉼이 이어지면 그만큼 길게 끈다
+      bgmTone(bgmHz(m), BGM.next, T.step * k * .92, T.type, T.vol);
+    }
+    if (i % T.bstep === 0) {
+      var b = T.bass[(i / T.bstep) % T.bass.length];
+      if (b) bgmTone(bgmHz(b), BGM.next, T.step * T.bstep * .8, T.btype, T.bvol);
+    }
+    BGM.next += T.step; BGM.step++; if (BGM.step % T.len === 0) BGM.cyc++;
+  }
+}
+function bgmStart() {
+  if (!BGM.on || muted || !BGM.scene || !AC || BGM.timer) return;
+  var T = TUNES[BGM.scene]; if (!T || !bgmBus()) return;
+  // 들었던 자리에서 이어 간다 — 지도-판-지도가 기본 흐름이라 되돌리면 앞 몇 마디만 계속 듣는다.
+  // 승리 곡은 짧고 시작이 중요해 늘 맨 앞부터.
+  var P = T.delay ? null : BGM.pos[BGM.scene];
+  BGM.next = AC.currentTime + (T.delay || 0) + .08;
+  BGM.step = P ? P.step : 0; BGM.cyc = P ? P.cyc : 0;
+  bgmFade(1, .5); BGM.timer = setInterval(bgmTick, 180); bgmTick();
+}
+// 멈출 때는 예약해 둔 음까지 끊는다 — 버스만 내리면 다음 bgmStart 가 페이드를 취소하고
+// 버스를 0→1 로 올려서, 앞 곡의 긴 음이 새 곡과 겹쳐 울린다.
+function bgmStop() {
+  if (BGM.timer) { clearInterval(BGM.timer); BGM.timer = null;
+    if (BGM.scene) BGM.pos[BGM.scene] = { step: BGM.step, cyc: BGM.cyc }; }
+  clearTimeout(BGM.sw); bgmFade(0, .22);
+  var t = AC ? AC.currentTime + .24 : 0;      // 페이드가 끝나는 자리 — 뚝 끊기지 않게 그 뒤에서
+  BGM.os.forEach(function (o) { try { o.stop(t); } catch (e) {} }); BGM.os = [];
+}
+function bgmScene(sc) {
+  if (sc === BGM.scene) { bgmStart(); return; }
+  var had = !!BGM.timer;
+  bgmStop(); BGM.scene = sc;                   // 멈추기를 먼저 — bgmStop 이 떠나는 곡의 자리를 적는다
+  BGM.sw = setTimeout(bgmStart, had ? 260 : 0);
+}
+// 브라우저는 사용자가 한 번 만지기 전에는 소리를 못 낸다 — 그 첫 터치에 배경음악도 깨운다
+function bgmWake() { if (!BGM.on || muted) return; ac(); bgmStart(); }
+// 검사·측정용 — 소리를 내지 않고 예약될 음을 미리 뽑아 본다
+function bgmPlan(sc, n) {
+  var T = TUNES[sc]; if (!T) return null; var mel = [], bass = [], i, j;
+  for (i = 0; i < n; i++) {
+    j = i % T.len; mel.push(bgmNote(T, j, Math.floor(i / T.len)) || 0);
+    bass.push(j % T.bstep === 0 ? (T.bass[(j / T.bstep) % T.bass.length] || 0) : 0);
+  }
+  return { step: T.step, len: T.len, loop: +(T.step * T.len).toFixed(2),
+    period: +(T.step * T.len * (T.alt ? 2 : 1)).toFixed(2),
+    vol: T.vol, bvol: T.bvol, delay: T.delay || 0, mel: mel, bass: bass };
+}
+
 // ---------------------------------------------------------------- 자잘한 것
 function el(tag, at, parent) {
   var e = document.createElementNS(SVG, tag), k;
@@ -1496,6 +1753,7 @@ var L = null, st = null, hist = [], undoUsed = 0, helpUsed = 0, busy = false, lv
 function unlocked(i) { return i === 0 || !!PROG[LEVELS[i - 1].id]; }
 
 function startLevel(i) {
+  bgmScene('play');
   lvIdx = i; L = LEVELS[i];
   C.prep(L);
   st = C.initState(L); hist = []; undoUsed = 0; helpUsed = 0; busy = false; peak = 0;
@@ -1819,7 +2077,23 @@ function place(node, r) {
 }
 function slotEl(s) { var b = $('slots'); return b && b.children[s] ? b.children[s] : null; }
 
+// 한 수 안에서 몇 마리째 타는지 — 승차음을 2반음씩 올려 겹쳐도 뭉개지지 않게 한다
+var boardN = 0;
+
+// 소리는 여기 한 곳에서만 낸다. applyStep 은 모든 박자의 단일 진입점이고 timers 를 거쳐
+// 불리므로, 건너뛰기(stopTimers)가 아직 안 난 소리를 자동으로 취소해 준다.
+// 박자 시각(at)에 얹기만 하고 MS 표는 건드리지 않는다 — 그걸 늘리면 연출 길이 검사가 깨진다.
+function stepSound(kind) {
+  if (kind === 'park') snd.park();
+  else if (kind === 'bas') snd.bas();
+  else if (kind === 'walk') snd.walk();
+  else if (kind === 'in') snd.board(boardN++);
+  else if (kind === 'left') snd.left();
+  else snd.out();                                         // 'out' — 차고에서 빠졌다
+}
+
 function applyStep(s) {
+  stepSound(s.kind);
   if (s.kind === 'park') return stepPark(s);
   if (s.kind === 'bas') return stepBasket(s);
   if (s.kind === 'walk') return stepWalk(s);
@@ -1938,7 +2212,15 @@ function skipMove() { if (!pending) return; stopTimers(); wipeFly(); finishMove(
 function runMove(i, next, log) {
   var sc = moveScript(L, st, i, log, catIds), mine = runSeq, k;
   pending = { next: next, ids: sc.steps[sc.steps.length - 1].ids };
-  if (reducedMotion()) { if (G) G.leave(i, 0, finishMove); else finishMove(); return; }
+  boardN = 0;
+  if (reducedMotion()) {
+    // 박자가 통째로 사라지는 자리다(CSS 도 번쩍임·흔들림을 전부 끈다) — 그때는 소리가
+    // 유일한 피드백이라 한 방으로 요약한다. 박자별 소리를 여기서 흉내 내면 겹쳐서 뭉개진다.
+    var got = 0;
+    for (k = 0; k < sc.steps.length; k++) if (sc.steps[k].kind === 'in') got++;
+    snd.quick(got);
+    if (G) G.leave(i, 0, finishMove); else finishMove(); return;
+  }
   flyBox().classList.add('lock');
   // ① 차고에서 길로 나가는 박자는 3D 가 맡는다. 그 콜백에서 대본을 건다 —
   //    'out' 을 따로 타이머로 걸면 3D 의 끝맺음(제자리 복귀)과 순서가 엇갈려 한 프레임 깜빡인다.
@@ -1965,6 +2247,7 @@ function play(i, node) {
   var why = C.moveState(L, st, i);
   if (why === 'blocked') {
     // 차고가 막혔다 — 나를 막은 조각이 번쩍인다
+    if (node) snd.deny();          // node 가 없으면 검사·자동플레이의 동기 경로다(소리를 내면 폭주한다)
     var m = C.blockers(L, st, i);
     [].forEach.call(document.querySelectorAll('.pc'), function (g) {
       var j = +g.getAttribute('data-i');
@@ -1975,6 +2258,7 @@ function play(i, node) {
   }
   if (why === 'nospace') {
     // 승강장이 꽉 찼다 — 차고 막힘과 **다른 그림**으로 알린다
+    if (node) snd.full();
     var pl = $('plat'); pl.classList.add('bad');
     setTimeout(function () { pl.classList.remove('bad'); }, 420);
     return false;
@@ -2017,6 +2301,7 @@ function backTo() {
 // 되돌림 n 수의 값 — 남은 무료 횟수를 먼저 쓰고 나머지만 금화로 센다
 function undoPrice(n) { return Math.max(0, n - Math.max(0, UNDO_FREE - undoUsed)) * UNDO_COST; }
 function stuckCard() {
+  snd.stuck();
   var n = backTo(), price = n > 0 ? undoPrice(n) : 0, can = n > 0 && GOLD >= price;
   var d = card('<h3>막혔어요</h3><p>' +
     (n > 0 ? '<b>' + n + '수</b> 전으로 돌아가면 다시 풀려요.' : '처음부터 다시 해야 해요.') +
@@ -2028,7 +2313,10 @@ function stuckCard() {
     var a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
     if (a.getAttribute('data-a') === 'reset') { closeCards(); startLevel(lvIdx); return; }
     closeCards();
-    for (var k = 0; k < n && doUndo(); k++) ;
+    // n수를 한꺼번에 되돌린다 — 소리는 조용히 돌리고 끝에 한 번만 낸다(같은 프레임에 n번 겹치면 뭉개진다)
+    var did = 0;
+    for (var k = 0; k < n && doUndo(true); k++) did++;
+    if (did) { if (price) snd.coin(); else snd.undo(); }
     render();
   });
 }
@@ -2072,12 +2360,13 @@ function showPreview(i) {
   d.addEventListener('click', function () { closeCards(); });
 }
 
-function doUndo() {
+function doUndo(quiet) {
   if (!hist.length) return false;
   if (undoUsed >= UNDO_FREE) {
     if (GOLD < UNDO_COST) return false;
     GOLD -= UNDO_COST; saveGold();
-  }
+    if (!quiet) snd.coin();                 // 금화를 썼다 — 무료 되돌리기와 다른 소리
+  } else if (!quiet) snd.undo();
   undoUsed++;
   var h = hist.pop();
   st = h.st; peak = h.peak; catIds = h.ids;
@@ -2087,6 +2376,8 @@ function doUndo() {
 
 // ---------------------------------------------------------------- 끝
 function win() {
+  snd.win();
+  bgmScene('win');
   var sent = C.stranded(st) === 0;
   var best = L.mark ? (sent ? L.mark.slotsSent : L.mark.slots) : peak;
   var tidy = peak <= best, noundo = undoUsed === 0;
@@ -2295,6 +2586,7 @@ function closeRank() {
 
 // ---------------------------------------------------------------- 지도
 function toMap() {
+  bgmScene('map');
   closeCards();
   clearFly();
   setHash('');
@@ -2326,8 +2618,52 @@ function toMap() {
 $('back').addEventListener('click', function () { if (busy) return; toMap(); });
 $('bundo').addEventListener('click', function () { if (busy) return; doUndo(); render(); });
 $('breset').addEventListener('click', function () { if (busy) return; startLevel(lvIdx); });
+// ---------------------------------------------------------------- 설정 (소리·진동)
+// 판 화면 상단 줄은 375px 에서 이미 여유가 0이라(제목이 잘린다) 버튼은 지도에만 둔다.
+// 소리 설정은 한 번 정하면 거의 안 바꾸는 값이라 지도에서 여는 것으로 충분하다.
+function setSound(on) {
+  muted = !on; store('sendoff_mute', muted ? '1' : '0');
+  if (muted) { bgmStop(); quietSession(); }
+  else { ac(); bgmWake(); }
+}
+function setBgm(on) {
+  BGM.on = on; store(BGMK, on ? '1' : '0');
+  if (on) { ac(); bgmWake(); } else bgmStop();
+}
+function setVib(on) { vibOn = on; store(VIBK, on ? '1' : '0'); if (on) buzz(12); }
+
+function settingsCard() {
+  snd.open();
+  var mk = function (k, on, icon, label) {
+    return '<button class="btn setbtn' + (on ? '' : ' setoff') + '" data-s="' + k + '"' +
+      ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + label + '">' +
+      '<span class="mk">' + icon + '</span> ' + label +
+      '<small>' + (on ? '켬' : '끔') + '</small></button>';
+  };
+  var html = '<h3>설정</h3><p>소리와 진동을 따로 끌 수 있어요.</p><div class="row">' +
+    mk('sfx', !muted, '🔊', '효과음') +
+    mk('bgm', BGM.on, '🎵', '배경음악') +
+    // 진동은 안드로이드만 지원한다 — 아이폰·PC 에서는 눌러도 아무 일이 없으므로 버튼을 아예 숨긴다
+    (CANVIB ? mk('vib', vibOn, '📳', '진동') : '') +
+    '</div><div class="row" style="margin-top:6px">' +
+    '<button class="btn" data-s="x">닫기</button></div>';
+  var d = card(html);
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-s]') : null; if (!b) return;
+    var k = b.getAttribute('data-s');
+    if (k === 'x') { closeCards(); return; }
+    if (k === 'sfx') setSound(muted);
+    else if (k === 'bgm') setBgm(!BGM.on);
+    else if (k === 'vib') setVib(!vibOn);
+    settingsCard();                      // 눌린 결과를 바로 보이게 다시 그린다
+  });
+  return d;
+}
+$('bset').addEventListener('click', function () { settingsCard(); });
+
 $('bhint').addEventListener('click', function () {
   if (busy || helpUsed >= HELP_BUDGET) return;
+  snd.hint();
   var i = C.hint(L, st);
   helpUsed++; render();
   if (i < 0) { stuckCard(); return; }
@@ -2341,6 +2677,7 @@ $('bhint').addEventListener('click', function () {
 });
 $('bcheck').addEventListener('click', function () {
   if (busy || helpUsed >= HELP_BUDGET) return;
+  snd.hint();
   helpUsed++; render();
   var ok = C.solvable(L, st);
   if (ok) { card('<h3>여기까지 맞아요</h3><p>지금 상태에서 끝까지 갈 수 있어요.</p>' +
@@ -2369,6 +2706,20 @@ window.__ns = {
   moves: function () { return C.legalMoves(L, st); },
   peak: function () { return peak; },
   undo: function () { var ok = doUndo(); render(); return { ok: ok, undoUsed: undoUsed, gold: GOLD, hist: hist.length }; },
+  // ---- 소리 ----
+  sound: function () {
+    return { muted: muted, bgmOn: BGM.on, vibOn: vibOn, canVib: CANVIB, scene: BGM.scene,
+      acState: AC ? AC.state : 'none', bgmNotes: BGM.n, bgmRunning: !!BGM.timer,
+      keys: { mute: store('sendoff_mute'), bgm: store(BGMK), vib: store(VIBK) } };
+  },
+  sndLog: function (clear) { var o = {}, k; for (k in sndLog) o[k] = sndLog[k]; if (clear) sndLog = {}; return o; },
+  sndNames: function () { return Object.keys(snd); },
+  setSound: setSound, setBgm: setBgm, setVib: setVib,
+  settingsCard: settingsCard,
+  bgmPlan: bgmPlan,
+  bgmTunes: function () { return Object.keys(TUNES); },
+  // 소리 한 방을 실제로 불러 본다 — 예외 없이 끝나는지(오디오가 없는 환경 포함)
+  sndCall: function (k, a) { try { snd[k](a); return 'ok'; } catch (e) { return 'throw:' + (e && e.message); } },
   help: function () { return { used: helpUsed, budget: HELP_BUDGET }; },
   gold: function (v) { if (v !== undefined) { GOLD = v; saveGold(); render(); } return GOLD; },
   consts: function () { return { UNDO_FREE: UNDO_FREE, UNDO_COST: UNDO_COST, HELP_BUDGET: HELP_BUDGET }; },
@@ -2397,7 +2748,10 @@ window.__ns = {
     pending: numOf('sendoff_pending'), open: !!(RANK.box && RANK.box.isConnected) }; },
   openRank: openRank, closeRank: closeRank,
   reset: function () { PROG = {}; setJSON('sendoff_prog_ring', PROG); GOLD = 12; saveGold();
-    store('sendoff_best', ''); store('sendoff_pending', ''); }
+    store('sendoff_best', ''); store('sendoff_pending', '');
+    // 소리 설정도 되돌린다 — 안 그러면 앞 검사가 바꾼 값이 뒤 검사로 샌다
+    store('sendoff_mute', '0'); store(BGMK, '1'); store(VIBK, '1');
+    muted = false; BGM.on = true; vibOn = true; sndLog = {}; }
 };
 
 // 판 코드 공유 — #S7 로 바로 들어간다
