@@ -1359,11 +1359,17 @@
   }
 
   // ---- 사운드 (첫 터치 후) ----
-  var AC=null, muted=false;
+  var AC=null;
+  var muted=(function(){ try{ return localStorage.getItem('nyang_mute')==='1'; }catch(e){ return false; } })();
+  // 무음 스위치를 이기는 경로(playback 세션 + 무음 WAV 루프)는 폰의 다른 앱 소리를 끊는다. 기본은 끔.
+  // 켜려면 콘솔에서 localStorage.setItem('nyang_loud','1'). 버튼은 두지 않는다 — 끄는 법을 모르는 사람이 생긴다.
+  var LOUD=(function(){ try{ return localStorage.getItem('nyang_loud')==='1'; }catch(e){ return false; } })();
+  var HAS_SESSION=!!(window.navigator && navigator.audioSession);   // 사파리 16.4+ 에서만 뜻이 있다
   // 아이폰은 기본적으로 웹 소리를 '주변음'으로 취급해 측면 무음 스위치가 켜져 있으면 들리지 않는다.
   // 오디오 세션을 playback(재생음)으로 올려야 무음 스위치와 무관하게 들린다.
   var silentEl=null;
   function toPlaybackSession(){
+    if(!LOUD || !HAS_SESSION) return;   // 기본값은 ambient — 세션도 무음 루프도 만들지 않는다
     try{
       if(navigator.audioSession) navigator.audioSession.type='playback';   // Safari 16.4+
     }catch(e){}
@@ -1389,7 +1395,22 @@
       src.buffer=buf; src.connect(AC.destination); src.start(0);
     }catch(e){}
   }
+  function dropSilent(){
+    if(!silentEl) return;
+    // pause() 만으로는 크롬이 AudioFocusRequest 를 계속 쥔다. src 를 떼고 load() 해야 플레이어가 파괴된다.
+    // silentEl.src='' 는 쓰면 안 된다 — 문서 URL 을 미디어로 로드하려 든다.
+    try{ silentEl.pause(); silentEl.removeAttribute('src'); silentEl.load(); }catch(e){}
+    try{ silentEl.remove(); }catch(e){}
+    silentEl=null;
+  }
+  // 오디오를 놓는다. AC.suspend() 는 하지 않는다 — 예약해 둔 BGM 음이 얼어붙었다가 되살아난다.
+  // silentEl 이 없고 세션이 auto 면 running 인 AudioContext 도 아이폰에서 AmbientSound(혼합 가능)라 남의 소리를 막지 않는다.
+  function quietSession(){
+    dropSilent();
+    try{ if(navigator.audioSession) navigator.audioSession.type='auto'; }catch(e){}
+  }
   function audioWake(){   // 터치·클릭 때마다 불러 준다(아이폰은 수시로 오디오를 잠근다)
+    if(muted) return;     // 음소거면 만들지도 깨우지도 않는다 — 캔버스 터치·키·버튼이 전부 여기로 들어온다
     audioInit();
     toPlaybackSession();
     if(AC && AC.state!=='running'){ try{ AC.resume(); }catch(e){} }
@@ -1475,7 +1496,8 @@
   var BGM_BASS=[48,55,45,52, 41,48,43,50];
   function mf(m){ return 440*Math.pow(2,(m-69)/12); }
   function bgmTick(){
-    if(!AC||!bgmOn) return;
+    if(!AC||!bgmOn||muted||AC.state!=='running') return;
+    if(bgmNext < AC.currentTime-0.5) bgmNext=AC.currentTime+0.05;   // 탭이 멈춰 있던 동안 밀린 박은 버린다
     var step=fever?0.175:0.21;   // 피버 중엔 살짝 빨라짐
     while(bgmNext < AC.currentTime+0.3){
       var m=BGM_MEL[bgmStep%BGM_MEL.length];
@@ -1485,7 +1507,7 @@
     }
   }
   function startBgm(){
-    if(bgmTimer||!AC||!bgmOn) return;
+    if(bgmTimer||!AC||!bgmOn||muted) return;
     bgmNext=AC.currentTime+0.06; bgmStep=0;
     bgmTimer=setInterval(bgmTick,100);
   }
@@ -1543,10 +1565,12 @@
       discover(cur,true); drawNext(); updateCam(1,true); return true;
     }catch(e){ return false; }
   }
+  function goQuiet(){ saveNow(); stopBgm(); quietSession(); }
   document.addEventListener('visibilitychange', function(){
-    if(document.hidden){ saveNow(); stopBgm(); }
-    else { if(AC && AC.state!=='running'){ try{ AC.resume(); }catch(e){} } startBgm(); }
+    if(document.hidden) goQuiet();
+    else { audioWake(); startBgm(); }        // audioWake 가 음소거 가드와 resume 을 겸한다
   });
+  window.addEventListener('pagehide', goQuiet);   // 아이폰 앱 전환은 visibilitychange 를 빠뜨리는 경로가 있다
 
   function endGame(){
     over=true; useMode=null; swapFirst=null; fever=false; combo=0; dangerLevel=0;
@@ -1784,9 +1808,11 @@
   document.getElementById('retry').addEventListener('click', reset);
   document.getElementById('mute').addEventListener('click', function(){
     muted=!muted; this.textContent=muted?'🔇':'🔊';
-    audioWake();
-    if(!muted) meow(3);          // 켜는 순간 소리로 확인할 수 있게
+    try{ localStorage.setItem('nyang_mute', muted?'1':'0'); }catch(e){}
+    if(muted){ stopBgm(); quietSession(); }      // 소리를 끄면 폰의 오디오도 놓는다
+    else { audioWake(); startBgm(); meow(3); }   // 켜는 순간 소리로 확인할 수 있게
   });
+  if(muted) document.getElementById('mute').textContent='🔇';   // 저장된 음소거를 버튼에 반영
   var $bgm=document.getElementById('bgm');
   function setBgmUI(){ $bgm.classList.toggle('off',!bgmOn); $bgm.title=bgmOn?'배경음악 끄기':'배경음악 켜기'; }
   $bgm.addEventListener('click', function(){

@@ -2828,33 +2828,51 @@ function devSet(on){ store(DEVK,on?'1':'0'); }
 var AC=null, MASTER=null, NOISE=null, JIT=1, muted=store('rescue_mute')==='1';   // JIT: 소리마다 음높이 ±4% 흔들기
 // 아이폰: 웹 소리를 '주변음'으로 취급해 무음 스위치에 막히고, 앱 전환 뒤 'interrupted' 로 멈춘다(냥냥머지에서 찾은 원인)
 var silentEl=null;
+// 무음 스위치를 이기는 경로(playback 세션 + 무음 WAV 루프)는 폰의 다른 앱 소리를 끊는다. 기본은 끔.
+// 켜려면 콘솔에서 localStorage.setItem('nyang_loud','1'). 버튼은 두지 않는다 — 끄는 법을 모르는 사람이 생긴다.
+var LOUD=(function(){ try{ return localStorage.getItem('nyang_loud')==='1'; }catch(e){ return false; } })();
+var HAS_SESSION=!!(window.navigator && navigator.audioSession);   // 사파리 16.4+ 에서만 뜻이 있다
 function silentWav(){ var n=800, b=new Uint8Array(44+n*2), v=new DataView(b.buffer), i;
   function w(o,t){ for(var k=0;k<t.length;k++) b[o+k]=t.charCodeAt(k); }
   w(0,'RIFF'); v.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
   v.setUint32(24,8000,true); v.setUint32(28,16000,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*2,true);
   var t=''; for(i=0;i<b.length;i++) t+=String.fromCharCode(b[i]); return 'data:audio/wav;base64,'+btoa(t); }
 function toPlayback(){
+  if(!LOUD || !HAS_SESSION) return;   // 기본값은 ambient — 세션도 무음 루프도 만들지 않는다
   try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   try{ if(!silentEl){ silentEl=document.createElement('audio'); silentEl.setAttribute('playsinline',''); silentEl.loop=true; silentEl.volume=0.02;
       silentEl.src=silentWav(); document.body.appendChild(silentEl); }
     if(silentEl.paused){ var p=silentEl.play(); if(p&&p['catch']) p['catch'](function(){}); } }catch(e){}
 }
 function ac(){
-  if(!AC){ if(!muted) toPlayback();   // AudioContext 를 만들기 전에 세션 종류부터
+  if(muted) return AC;   // 음소거면 만들지도 깨우지도 않는다 — UI 버튼 18곳·캡처 핸들러·tone/noise 가 전부 여기로 들어온다
+  if(!AC){ toPlayback();   // AudioContext 를 만들기 전에 세션 종류부터
     try{ AC=new (window.AudioContext||window.webkitAudioContext)();
       var buf=AC.createBuffer(1,1,22050), src=AC.createBufferSource(); src.buffer=buf; src.connect(AC.destination); src.start(0); }catch(e){}
     // 모든 소리는 master(Gain) → 압축기 → 스피커. 여러 소리가 겹쳐도 찢어지지 않게. 못 만들면 그냥 스피커로
     try{ var m=AC.createGain(), cp=AC.createDynamicsCompressor(); m.gain.value=.9;
       cp.threshold.value=-18; cp.knee.value=12; cp.ratio.value=4; cp.attack.value=.003; cp.release.value=.25;
       m.connect(cp); cp.connect(AC.destination); MASTER=m; }catch(e){ MASTER=null; } }
-  if(AC && AC.state!=='running' && !document.hidden){ if(!muted) toPlayback(); try{ AC.resume(); }catch(e){} }
-  else if(AC && !muted && silentEl && silentEl.paused && !document.hidden) toPlayback();   // 돌아온 뒤 막혔던 무음 루프는 다음 터치에 다시
+  if(AC && AC.state!=='running' && !document.hidden){ toPlayback(); try{ AC.resume(); }catch(e){} }
+  else if(AC && !document.hidden && LOUD && (!silentEl || silentEl.paused)) toPlayback();   // 막혔던 무음 루프는 다음 터치에 다시(파괴됐으면 새로 만든다)
   return AC; }
 // 음소거·백그라운드: 무음 루프를 멈추고 세션을 기본값으로(다른 앱 소리를 계속 막지 않게)
-function quietSession(){ try{ if(silentEl) silentEl.pause(); }catch(e){} try{ if(navigator.audioSession) navigator.audioSession.type='auto'; }catch(e){} }
+function dropSilent(){ if(!silentEl) return;
+  // pause() 만으로는 크롬이 AudioFocusRequest 를 계속 쥔다. src 를 떼고 load() 해야 플레이어가 파괴된다.
+  // silentEl.src='' 는 쓰면 안 된다 — 문서 URL 을 미디어로 로드하려 든다.
+  try{ silentEl.pause(); silentEl.removeAttribute('src'); silentEl.load(); }catch(e){}
+  try{ silentEl.remove(); }catch(e){} silentEl=null; }
+// 오디오를 놓는다. 음소거 때 AC.suspend() 는 하지 않는다 — bgmStop 의 0.22초 페이드가 끝나기 전에 시계가 멈춰
+// 예약된 o.stop 이 영영 오지 않고, 음소거를 풀면 꺼졌어야 할 BGM 꼬리가 되살아난다.
+function quietSession(){ dropSilent();
+  try{ if(navigator.audioSession) navigator.audioSession.type='auto'; }catch(e){} }
 // 게임판은 pointerdown 이라 아이폰에서 '사용자 동작'으로 안 쳐준다 → 손을 뗄 때·클릭 때도 깨운다
 ['touchend','click'].forEach(function(t){ document.addEventListener(t,function(){ if(AC) ac(); bgmWake(); },{capture:true,passive:true}); });
-document.addEventListener('visibilitychange',function(){ if(!AC) return; try{ if(document.hidden){ bgmStop(); AC.suspend(); quietSession(); } else { if(!muted) toPlayback(); if(AC.state!=='running') AC.resume(); bgmWake(); } }catch(e){} });
+document.addEventListener('visibilitychange',function(){ if(!AC) return;
+  try{ if(document.hidden){ bgmStop(); quietSession();
+      setTimeout(function(){ try{ if(document.hidden && AC && AC.state==='running') AC.suspend(); }catch(e){} },300);   // bgmStop 의 0.22초 페이드가 끝난 뒤에 멈춘다
+    } else { if(!muted) toPlayback(); if(AC.state!=='running') AC.resume(); bgmWake(); } }catch(e){} });
+window.addEventListener('pagehide',function(){ try{ bgmStop(); quietSession(); }catch(e){} });   // 아이폰 앱 전환은 visibilitychange 를 빠뜨리는 경로가 있다
 // 진동(안드로이드만 지원) — **음소거와 따로** 끈다(저장 키 rescue_vib, 기본 켬).
 // 전에는 muted 에 묶여 있어서 '소리는 두고 진동만 끄기' 가 안 됐다. 진동은 소리의 대안이라 서로 묶으면 안 된다.
 var VIBK='rescue_vib', vibOn=store(VIBK)!=='0';
