@@ -1,0 +1,2872 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>냥냥팡</title>
+<meta name="claude:search" content="고양이 얼굴 타일을 셋 이상 맞춰 터뜨려 츄르·생선뼈다귀·우유·털실공 같은 간식을 모으는 스테이지형 퍼즐 게임이다. 8x8 판에서 이웃한 두 칸을 손가락으로 밀어 바꾸고, 같은 고양이가 가로나 세로로 셋 이상 늘어서면 사라지면서 위 타일이 내려와 연쇄가 이어진다. 정해진 횟수 안에 그 판의 간식을 전부 모으면 깬다. 넷을 가로로 맞추면 좌우 화살표 아이템이 나와 그 행을 통째로 터뜨리고, 세로로 맞추면 위아래 화살표 아이템이 그 열을 터뜨린다. 다섯이면 사방 화살표 십자, 여섯 칸이 모이면 폭탄이 되어 3x3 을 날린다. 아이템은 고양이 대신 화살표나 폭탄 그림으로 서서 모양만 봐도 효과를 알 수 있다. 따뜻한 크림색 바탕에 카킴풍 고양이 여섯 종이 그려진 아기자기한 화면이다. 애니팡이나 캔디크러시 같은 매치3 퍼즐이며 냥냥팡이라고 부른다.">
+<style>
+  /* 젤리 아케이드 공통 톤 — 따뜻한 크림 바탕 */
+  :root{
+    --bg:#f7e3c8; --ink:#5a4636; --ink2:#8a7560;
+    --cell:#e2c79e; --cellsel:#f2dcb6; --board:#d8b98a;
+    --accent:#e8905a; --accent2:#f2b06a; --good:#7fb069; --warn:#d9534f;
+    --card:#fffaf0;
+    /* 수집품 아이콘 — 머리글 카운터와 타일 배지가 같은 그림을 쓴다 */
+    /* ★ 수집품 — 흰 원 바탕에 올린다. 고양이 색이 여섯이라 바탕 없이는 어디선가 묻힌다. */
+    --churu:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fffaf0' stroke='%235a452f' stroke-width='1.7'/%3E%3Crect x='8.6' y='4.4' width='6.8' height='15.2' rx='3.4' fill='%23f0913c' stroke='%23a9521a' stroke-width='1.3'/%3E%3Crect x='10.2' y='6.5' width='3.6' height='3' rx='1.5' fill='%23fff' opacity='.85'/%3E%3C/svg%3E");
+    --bone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fffaf0' stroke='%235a452f' stroke-width='1.7'/%3E%3Cg fill='none' stroke='%235a452f' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5.4 12h8.4'/%3E%3Cpath d='M8.4 12 6.4 8.2M8.4 12 6.4 15.8M12 12 10 8M12 12 10 16'/%3E%3C/g%3E%3Ccircle cx='16.4' cy='12' r='3.2' fill='none' stroke='%235a452f' stroke-width='2'/%3E%3C/svg%3E");
+    --milk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fffaf0' stroke='%235a452f' stroke-width='1.7'/%3E%3Cpath d='M8.2 9.4h7.6v8.8a1.6 1.6 0 0 1-1.6 1.6H9.8a1.6 1.6 0 0 1-1.6-1.6z' fill='%23fff' stroke='%232f7cb0' stroke-width='1.5'/%3E%3Cpath d='M8.2 9.4 10.1 5.2h3.8l1.9 4.2z' fill='%238fc9ee' stroke='%232f7cb0' stroke-width='1.5'/%3E%3Crect x='9.7' y='12.6' width='4.6' height='3.4' rx='.6' fill='%238fc9ee'/%3E%3C/svg%3E");
+    --arrH:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1.4 12 7.6 5.6v3.6h8.8V5.6L22.6 12l-6.2 6.4v-3.6H7.6v3.6z'/%3E%3C/svg%3E");
+    --arrV:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.4l6.4 6.2h-3.6v8.8h3.6L12 22.6l-6.4-6.2h3.6V7.6H5.6z'/%3E%3C/svg%3E");
+    --arrX:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 .8l4.3 4.4h-2.7v4.5h4.5V7l4.4 4.3-4.4 4.3v-2.7h-4.5v4.5h2.7L12 22.8l-4.3-4.4h2.7v-4.5H5.9v2.7L1.5 12.3 5.9 8v2.7h4.5V6.2H7.7z'/%3E%3C/svg%3E");
+    --bomb:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='10.6' cy='14.4' r='8.6'/%3E%3Cpath d='M15.4 7.3c1.6-3.4 4-4.8 6.8-4.2l-.9 3.4c-1.5-.3-2.7.7-3.6 2.8z'/%3E%3Ccircle cx='21.4' cy='2.4' r='2.4'/%3E%3C/svg%3E");
+    --yarn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fffaf0' stroke='%235a452f' stroke-width='1.7'/%3E%3Ccircle cx='11.4' cy='12.8' r='6.9' fill='%23e8696c' stroke='%23963237' stroke-width='1.4'/%3E%3Cg fill='none' stroke='%23963237' stroke-width='1.2'%3E%3Cpath d='M5 10.4q6.4 2.8 12.6 0M4.9 15.2q6.4 2.8 12.8 0M8.8 6.4q-2.8 6.4 0 12.8M14 6.4q2.8 6.4 0 12.8'/%3E%3C/g%3E%3Cpath d='M17.7 9.1q2.6-1.2 3.6-3.4' fill='none' stroke='%23963237' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overscroll-behavior-y:contain}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));
+    user-select:none; -webkit-user-select:none;
+  }
+  #app{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;flex:1;justify-content:center}
+
+  /* ── 머리글 ── */
+  #bar{display:flex;align-items:center;gap:8px;min-height:44px}
+  #stageNum{font-weight:800;font-size:21px;line-height:1;flex:none;min-width:34px}
+  #stageNum small{font-weight:600;font-size:11px;color:var(--ink2);display:block;line-height:1;margin-top:2px}
+  /* ★ 두 줄 카운터 — 총합만 보이면 "채웠는데 졌다" 가 버그로 읽힌다(구상 §3) */
+  #goals{flex:1;display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+  .goal{
+    display:flex;align-items:center;gap:2px;background:#efdcbd;border-radius:10px;
+    padding:3px 7px 3px 3px;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;line-height:1
+  }
+  .goal i{font-style:normal;font-weight:600;color:var(--ink2)}
+  .goal.done{background:#d3e8cc}
+  .goal .mk{width:19px;height:19px;flex:none}
+  .mk{background-repeat:no-repeat;background-size:contain;background-position:center}
+  .mk1{background-image:var(--churu)}
+  .mk2{background-image:var(--bone)}
+  .mk3{background-image:var(--milk)}
+  .mk4{background-image:var(--yarn)}
+  #movesWrap{flex:none;text-align:right;min-width:42px}
+  #movesNum{font-weight:800;font-size:21px;font-variant-numeric:tabular-nums;line-height:1}
+  #movesNum.low{color:var(--warn)}
+  #movesWrap small{font-weight:600;font-size:11px;color:var(--ink2);display:block;line-height:1;margin-top:2px}
+  .iconbtn{
+    width:38px;height:38px;border:0;border-radius:11px;background:#eeD9b8;color:var(--ink);
+    font-size:17px;cursor:pointer;display:grid;place-items:center;flex:none
+  }
+  .iconbtn:active{transform:scale(.94)}
+
+  /* ── 보드 ── */
+  #boardWrap{position:relative;width:100%;aspect-ratio:1;max-height:62vh;margin:0 auto}
+  #board{
+    position:absolute;inset:0;background:var(--board);border-radius:16px;
+    touch-action:none;   /* preventDefault 는 부르지 않는다 — iOS 소리 잠금해제 사슬이 끊긴다 */
+  }
+  /* 안쪽 여백은 #grid·#tiles 의 inset 으로만 준다. board 에 padding 을 주면
+     absolute 자식의 기준이 padding box 라 여백이 두 번 먹어 보드가 가로로 넘친다. */
+  #grid{position:absolute;inset:var(--pad,5px);display:grid;gap:0}
+  #grid i{border-radius:9px;background:var(--cell);margin:1px}
+  #tiles{position:absolute;inset:var(--pad,5px)}
+  .tile{
+    position:absolute;left:0;top:0;display:grid;place-items:center;
+    will-change:auto;   /* 64칸에 will-change 를 걸면 애니 거는 비용이 5.8→10.0ms 로 오른다 */
+  }
+  .tile img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+  .tile.sel{filter:brightness(1.12) drop-shadow(0 0 3px rgba(255,255,255,.9))}
+  .tile.sel::after{
+    content:'';position:absolute;inset:-2px;border-radius:10px;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)
+  }
+  /* 키보드 커서 — 집은 것(.sel)과 다르다. 아직 고르는 중이라는 표시. */
+  .tile.cur::before{
+    content:'';position:absolute;inset:-1px;border-radius:10px;
+    box-shadow:inset 0 0 0 2px rgba(90,70,54,.5)
+  }
+  /* 수집품 배지 — .sel 이 ::after, .cur 가 ::before 를 이미 쓰므로 자식 요소로 둔다 */
+  .tile>span{position:absolute;pointer-events:none}
+  .tile>span.mk{right:-3%;bottom:-3%;width:54%;height:54%;
+    filter:drop-shadow(0 1.5px 2px rgba(40,25,10,.5))}
+
+  /* ★ 특수는 고양이가 아니라 아이템이다 — 그림 위 장식이 아니라 그림 자체를 바꾼다.
+     색(어느 고양이에서 났는지)은 바탕으로 남겨 매치 판단을 지킨다.
+     화살표가 가리키는 쪽이 실제로 터지는 쪽이다. */
+  .tile.c0{--sc:#f6f1e8;--sc2:#ded0bc;--ink:#59432c}
+  .tile.c1{--sc:#f4b964;--sc2:#dd9336;--ink:#5a3310}
+  .tile.c2{--sc:#93a6b6;--sc2:#6e8496;--ink:#fffaf0}
+  .tile.c3{--sc:#916751;--sc2:#6f4c3a;--ink:#fffaf0}
+  .tile.c4{--sc:#60606e;--sc2:#3f3f4a;--ink:#fffaf0}
+  .tile.c5{--sc:#312a24;--sc2:#1d1814;--ink:#fffaf0}
+  .tile.it img{display:none}
+  .tile>span.bd{left:3%;top:3%;width:94%;height:94%;border-radius:11px;
+    background:linear-gradient(158deg,var(--sc),var(--sc2));
+    box-shadow:inset 0 0 0 2.5px rgba(255,250,240,.92),0 2px 3px rgba(60,40,25,.33)}
+  .tile>span.sp{left:0;top:0;width:100%;height:100%;background:var(--ink);
+    -webkit-mask-position:center;mask-position:center;
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    -webkit-mask-size:62%;mask-size:62%}
+  .sp.k1{-webkit-mask-image:var(--arrH);mask-image:var(--arrH)}
+  .sp.k2{-webkit-mask-image:var(--arrV);mask-image:var(--arrV)}
+  .sp.k3{-webkit-mask-image:var(--arrX);mask-image:var(--arrX);-webkit-mask-size:72%;mask-size:72%}
+  .sp.k4{-webkit-mask-image:var(--bomb);mask-image:var(--bomb);-webkit-mask-size:70%;mask-size:70%}
+  #fx{position:absolute;inset:0;pointer-events:none}
+
+  /* 랭킹 — 3호(냥냥 배웅)의 생김새를 그대로 가져왔다. 유니버스 안에서 같아 보여야 한다. */
+  .ranklist{list-style:none;margin:9px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;
+    max-height:44vh;overflow:auto}
+  .ranklist li{display:flex;gap:9px;align-items:center;background:var(--cell);border-radius:9px;
+    padding:7px 10px;font-size:13.5px;font-weight:700}
+  .ranklist li .rk{width:2.6em;flex:0 0 auto;text-align:left;color:var(--ink2)}
+  .ranklist li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+  .ranklist li.me{outline:2px solid var(--good)}
+  .ranklist li.top1 .rk{color:var(--accent)}
+  .nickrow{display:flex;gap:6px;align-items:center;margin:11px 0 0;font-size:13px}
+  .nickrow label{flex:0 0 auto;color:var(--ink2);font-weight:700}
+  .nickrow input{flex:1;min-width:0;font:inherit;font-weight:700;padding:7px 9px;border-radius:9px;
+    border:2px solid var(--board);background:var(--cell);color:var(--ink)}
+  .nickrow button{flex:0 0 auto;font:inherit;font-weight:800;padding:7px 12px;border-radius:9px;
+    border:0;background:var(--accent);color:#fff;cursor:pointer}
+  #rankMine{font-size:12.5px;color:var(--ink2);margin:9px 0 0;min-height:17px}
+  #rankMsg{font-size:12.5px;color:var(--ink2);margin:9px 0 0;min-height:17px}
+  #rankHow{font-size:12.5px;color:var(--ink2);margin:7px 0 0}
+
+  /* ★ 간식을 먹으면 카운터로 날아간다 — 수의 절반 넘게 수확이 0 이라(측정 1판 72.5%),
+     있을 때 티가 나야 한다. 점수 파티클이 하던 자리를 이것이 대신한다. */
+  .fly{position:fixed;width:23px;height:23px;z-index:60;pointer-events:none;
+    background-repeat:no-repeat;background-size:contain;background-position:center;
+    filter:drop-shadow(0 2px 3px rgba(40,25,10,.45));
+    transition:transform 280ms cubic-bezier(.38,0,.48,1),opacity 280ms ease-in}
+  .goal.pop{animation:goalpop 240ms cubic-bezier(.3,1.4,.5,1)}
+  @keyframes goalpop{40%{transform:scale(1.2)}}
+
+  /* ★ 다 모은 종류는 판에서 걷힌다 — 표식이 ✔ 와 함께 톡 뜨며 사라진다.
+     syncNodes 가 배지를 이미 떼었으므로 이건 그 자리에 띄우는 작별 인사다.
+     자리는 .tile>span.mk 와 똑같이 칸의 오른쪽 아래다 — 눈에 이어져 보여야 한다. */
+  .swept{position:fixed;z-index:61;pointer-events:none;display:grid;place-items:center;
+    background-repeat:no-repeat;background-size:contain;background-position:center;
+    filter:drop-shadow(0 2px 3px rgba(40,25,10,.45));
+    transition:transform 420ms cubic-bezier(.3,1.3,.5,1),opacity 420ms ease-in}
+  .swept b{font-size:12px;font-weight:900;color:#2d7a33;line-height:1;
+    -webkit-text-stroke:3px #fff;paint-order:stroke}
+
+  /* ★ 특수를 집으면 터질 칸을 비춘다 — core 에 blastCells·expandSpecials 가 있는데
+     화면이 한 번도 안 썼다. 연쇄분까지 세려면 expandSpecials 를 써야 한다. */
+  .tile.blast::after{
+    content:'';position:absolute;inset:1px;border-radius:9px;
+    box-shadow:inset 0 0 0 2px rgba(255,250,240,.85);
+    background:rgba(255,250,240,.22);
+    animation:blastpulse 900ms ease-in-out infinite
+  }
+  @keyframes blastpulse{50%{background:rgba(255,250,240,.05)}}
+  .tile.sel{z-index:5}
+  .tile>span.cnt{
+    left:50%;top:-4%;transform:translate(-50%,-100%);
+    padding:0 7px;height:20px;border-radius:999px;white-space:nowrap;
+    background:rgba(58,40,27,.93);color:#fff8ec;
+    font:800 11.5px/1 system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;gap:3px;
+    box-shadow:0 2px 4px rgba(0,0,0,.35)
+  }
+  .tile.cntdown>span.cnt{top:auto;bottom:-4%;transform:translate(-50%,100%)}
+  .tile>span.cnt b{font-size:13px;color:#ffc98a}
+  /* 제 줄을 갖되 높이는 늘 차지한다 — 켜질 때 보드가 들썩이면 수를 세던 눈이 끊긴다. */
+  #doneNote{
+    height:15px;line-height:15px;text-align:center;margin:1px 0 2px;
+    font-size:11px;font-weight:700;color:var(--dim);
+    opacity:0;transition:opacity 280ms ease
+  }
+  #doneNote.on{opacity:.85}
+
+  /* ── 섞는 중 띠 ── */
+  #shuf{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    background:rgba(255,250,240,.96);border-radius:14px;padding:12px 18px;text-align:center;
+    font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.15);display:none;z-index:3
+  }
+  #shuf small{display:block;font-weight:600;font-size:12px;color:var(--ink2);margin-top:2px}
+
+  /* ── 덮개 화면 ── */
+  .sheet{
+    position:fixed;inset:0;background:rgba(90,70,54,.55);display:none;
+    align-items:center;justify-content:center;padding:18px;z-index:10
+  }
+  .sheet.on{display:flex}
+  .card{
+    background:var(--card);border-radius:20px;padding:22px 20px;width:100%;max-width:340px;
+    text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25)
+  }
+  .card h1{margin:0 0 4px;font-size:26px}
+  .card h2{margin:0 0 10px;font-size:20px}
+  .card p{margin:6px 0;color:var(--ink2);font-size:14px}
+  .big{
+    display:block;width:100%;margin-top:14px;padding:14px;border:0;border-radius:14px;
+    background:var(--accent);color:#fff;font-size:17px;font-weight:800;cursor:pointer
+  }
+  .big:active{transform:scale(.98)}
+  .ghost{background:#eeD9b8;color:var(--ink);margin-top:8px}
+  .bigscore{font-size:38px;font-weight:900;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+  .rowstat{display:flex;gap:8px;margin-top:12px}
+  .rowstat div{flex:1;background:#f3e4cc;border-radius:11px;padding:8px 4px}
+  .rowstat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+  .rowstat span{font-size:11px;color:var(--ink2)}
+  /* ★ 30판 — 한 줄이 여섯 판, 곧 한 묶음이다. 묶음마다 난이도가 한 번 쉬워졌다 다시 오른다.
+     세로로 길어지므로 목록만 스크롤시키고 제목과 안내는 제자리에 둔다. */
+  #stageList{
+    display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:12px 0 2px;
+    max-height:46vh;overflow-y:auto;overscroll-behavior:contain;
+    padding:2px;margin-left:-2px;margin-right:-2px
+  }
+  .stbtn{
+    border:0;border-radius:11px;background:#eeD9b8;color:var(--ink);padding:7px 0 6px;
+    cursor:pointer;font-weight:800;font-size:15px;line-height:1.05;position:relative
+  }
+  .stbtn small{display:block;font-weight:600;font-size:9.5px;color:var(--ink2);margin-top:2px}
+  .stbtn.clear{background:var(--good);color:#fff}
+  .stbtn.clear small{color:rgba(255,255,255,.88)}
+  .stbtn:active{transform:scale(.95)}
+  /* 다음에 할 판 — 깨지 않은 첫 판. 서른 개 중에서 어디로 갈지 바로 보이게 한다. */
+  .stbtn.next{box-shadow:0 0 0 2.5px var(--accent);background:#f7e6c8}
+  #progLine{font-size:12px;font-weight:700;color:var(--ink2);text-align:center;margin:10px 0 0}
+  /* 소리 설정은 판 고르기에만 둔다 — 판 화면 상단 줄은 375px 에서 카운터 넉 줄로 이미 꽉 찼다.
+     한 번 정하면 거의 안 바꾸는 값이라 여기서 여는 것으로 충분하다. */
+  #sndRow{display:flex;gap:6px;justify-content:center;margin:12px 0 0}
+  .sndbtn{
+    border:0;border-radius:11px;background:#eeD9b8;color:var(--ink);padding:7px 10px 6px;
+    cursor:pointer;font-weight:700;font-size:11.5px;line-height:1.25;min-width:62px
+  }
+  .sndbtn b{display:block;font-size:14px;font-weight:700}
+  .sndbtn small{display:block;font-weight:700;font-size:10px;color:var(--ink2);margin-top:1px}
+  .sndbtn.off{background:#e6dccd;color:var(--ink2);opacity:.75}
+  #overGoals,#introGoals{display:flex;gap:8px;justify-content:center;margin:12px 0 2px;flex-wrap:wrap}
+  #overGoals .goal,#introGoals .goal{font-size:16px;padding:5px 10px 5px 5px}
+  #overGoals .goal .mk,#introGoals .goal .mk{width:24px;height:24px}
+  /* ★ 안내 화면의 수 — 판 화면 오른쪽 위 숫자와 같은 크기·같은 서체다.
+     판에 들어가면 그 자리에 똑같은 숫자가 있으니, 눈이 이어져야 한다. */
+  #introMoves{font-size:30px;font-weight:900;margin:10px 0 0;color:var(--ink);
+    font-variant-numeric:tabular-nums;line-height:1}
+  #introMovesLab{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
+  #introBest{min-height:18px;font-size:13px}
+  #foot{font-size:11px;color:var(--ink2);text-align:center;padding:4px 0 2px;line-height:1.4}
+  #foot a{color:var(--ink2)}
+</style>
+<meta name="description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판.">
+<link rel="canonical" href="https://jelly-arcade.pages.dev/nyang-pang/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="jelly-arcade">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="냥냥팡">
+<meta property="og:description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판.">
+<meta property="og:url" content="https://jelly-arcade.pages.dev/nyang-pang/">
+<meta property="og:image" content="https://jelly-arcade.pages.dev/nyang-pang/og.png?v=1">
+<meta property="og:image:secure_url" content="https://jelly-arcade.pages.dev/nyang-pang/og.png?v=1">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="냥냥팡 플레이 화면">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="냥냥팡">
+<meta name="twitter:description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판.">
+<meta name="twitter:image" content="https://jelly-arcade.pages.dev/nyang-pang/og.png?v=1">
+<meta name="theme-color" content="#f7e3c8">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon.png">
+<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c31578caf27d45b99e371e4113e48fb9"}'></script>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <div id="stageNum">1<small id="stageLab">판</small></div>
+    <div id="goals"></div>
+    <div id="movesWrap"><div id="movesNum">0</div><small id="movesLab">남은 수</small></div>
+    <button class="iconbtn" id="quitBtn" aria-label="판 고르기">✕</button>
+  </div>
+  <div id="doneNote"></div>
+  <div id="boardWrap">
+    <div id="board">
+      <div id="grid"></div>
+      <div id="tiles"></div>
+    </div>
+    <canvas id="fx"></canvas>
+    <div id="shuf">섞는 중<small id="shufSub"></small></div>
+  </div>
+  <div id="foot">애니팡·위메이드플레이와 무관한 개인 제작 게임 · <a id="hubLink" href="https://jelly-arcade.pages.dev/">← 아케이드</a></div>
+</div>
+
+<div class="sheet on" id="homeSheet"><div class="card">
+  <h1>냥냥팡</h1>
+  <p id="homeDesc"></p>
+  <p id="progLine"></p>
+  <button class="big ghost" id="rankBtn"></button>
+  <div id="stageList"></div>
+  <div id="sndRow"></div>
+  <p id="demoNote" style="font-size:12px;margin-top:10px"></p>
+</div></div>
+
+<div class="sheet" id="rankSheet"><div class="card">
+  <h2 id="rankTitle"></h2>
+  <p id="rankHow"></p>
+  <div class="nickrow">
+    <label for="nickIn" id="nickLab"></label>
+    <input id="nickIn" maxlength="10" autocomplete="off">
+    <button id="nickSave"></button>
+  </div>
+  <p id="rankMine"></p>
+  <ol class="ranklist" id="rankList"></ol>
+  <p id="rankMsg"></p>
+  <button class="big ghost" id="rankBack"></button>
+</div></div>
+
+<div class="sheet" id="introSheet"><div class="card">
+  <h2 id="introTitle"></h2>
+  <div id="introGoals"></div>
+  <p id="introMoves"><b id="introMovesNum"></b><span id="introMovesLab"></span></p>
+  <p id="introBest"></p>
+  <button class="big" id="goBtn"></button>
+  <button class="big ghost" id="introBackBtn"></button>
+</div></div>
+
+<div class="sheet" id="overSheet"><div class="card">
+  <h2 id="overTitle"></h2>
+  <div id="overGoals"></div>
+  <p id="overNote"></p>
+  <div class="rowstat">
+    <div><b id="stMoves">0</b><span id="stMovesLab">둔 수</span></div>
+    <div><b id="stChain">0</b><span id="stChainLab">최고 연쇄</span></div>
+    <div><b id="stSpec">0</b><span id="stSpecLab">특수</span></div>
+  </div>
+  <button class="big" id="nextBtn">다음 판</button>
+  <button class="big ghost" id="againBtn">다시 하기</button>
+  <button class="big ghost" id="homeBtn">판 고르기</button>
+</div></div>
+
+<script>// 냥냥팡 규칙·점수·연출 대본 — 환경에 기대지 않아 node 와 브라우저에서 같은 결과를 낸다
+// window·document·AudioContext·localStorage·performance 를 쓰지 않는다(구상.md §11).
+// 숫자는 전부 아래 MS·SCORE 블록 안에 있다. 그 밖에 숫자를 쓰지 않는다.
+(function (root) {
+  'use strict';
+
+  // ──────────────────────────────────────────────────────────────
+  // 판 크기
+  // ──────────────────────────────────────────────────────────────
+  var W = 8, H = 8, COLORS = 6, N = W * H;
+
+  // ──────────────────────────────────────────────────────────────
+  // MS 표 (구상.md §4) — 연출 길이. 화면이 이 값을 그대로 쓴다.
+  // ──────────────────────────────────────────────────────────────
+  var MS = {
+    swap: 110,          // 두 칸이 자리를 바꾸는 시간
+    back: 240,          // 거절된 교환이 되돌아오는 시간(순수 시각, 논리는 안 바뀐다)
+    pop: 150,           // 터짐
+    fall: 150,          // 낙하
+    lap: 50,            // 단계 사이 겹침
+    settle: 60,         // 마무리
+    grace: 90,          // 연출 직후 입력을 무시하는 짧은 틈
+    shuffle: 682,       // 섞기 전체
+    shufFade: 150,      // 섞기 ① 보드가 흐려지는 동안
+    shufHold: 420,      // 섞기 ② 섞인 보드를 보여 주는 동안 (나머지 112 는 띠가 걷히는 시간)
+    decayFloor: 0.55,   // 단계 감쇠 하한
+    decayStep: 0.15,    // 단계마다 줄어드는 비율
+    floor: 40,          // 한 단계 최소 길이
+    maxSteps: 24,       // 애니를 붙이는 단계 상한(논리는 끝까지 푼다)
+    slow: 120,          // 모든 수의 첫 터짐에 한 번 — 사용자 요청 '터질 때 살짝 슬로우'
+    slowClear: 260,     // 마지막 수집품을 얻어 클리어가 확정되는 순간
+    wave: 220,          // 특수가 터진 자리에서 파동이 퍼지는 시간.
+                        // pop(150) 보다 길다 — 타일이 사라진 뒤 짧게 남는 여운이
+                        // '여기까지 터졌다' 를 말한다. 대본 길이에는 안 들어간다(순수 장식).
+    flyMs: 280,         // 수집품이 카운터로 날아가는 시간
+    fxCap: 120,         // 동시 파티클 상한
+    moveCap: 1700,      // 한 수 연출 총합 상한(옛 1400 에서 슬로우만큼 올렸다)
+    reducedCycle: 320   // 움직임 줄이기에서도 지키는 한 수 최소 사이클
+  };
+
+  // 단계 감쇠 — 연쇄가 깊어질수록 짧아진다
+  var MS_REPAIR = 40;        // 국소 수선 상한(구상.md §6-②)
+  var SHUFFLE_TRIES = 10;   // 순열 재시도 상한(§6-③)
+
+  function decay(k) {
+    return Math.max(MS.decayFloor, 1 - MS.decayStep * (k - 1));
+  }
+  // 한 단계 연출 길이
+  function stepMs(k) {
+    var s = Math.max(MS.floor, Math.round((MS.pop + MS.fall) * decay(k)));
+    return k > 1 ? s - MS.lap : s;
+  }
+  // 한 수 연출 총합. 교환의 끝자락이 첫 터짐과 lap 만큼 겹친다.
+  // 슬로우는 한 수에 한 번만 든다 — 모든 단계에 걸면 평균 518ms·최악 2,698ms 가 된다.
+  // 깊이 1 에서 540ms, 가중 평균 625ms, 깊이 1~60 전부 moveCap 안.
+  function moveMs(steps) {
+    var t = MS.swap - MS.lap;
+    for (var k = 1; k <= steps; k++) t += stepMs(k);
+    return Math.min(MS.moveCap, t + MS.settle + MS.slow);
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // SCORE 블록 (구상.md §3) — SQL 주석·봇 하네스·검사가 전부 여기를 인용한다
+  // ──────────────────────────────────────────────────────────────
+  var SCORE = {
+    BASE_PER_CELL: 500,     // 3매치 1,500 · 4매치 4,000 · 직선5매치 7,500
+    RUN_4: 2.0,             // 4:1.5/5:2.0 으로는 큰 매치가 무작위보다 손해였다
+    RUN_5PLUS: 3.0,
+    CASCADE_STEP: 0.25,     // 기울기 0.25 만이 '큰 매치 우위'와 '아래쪽 우위'를 동시에 양수로 둔다
+    CASCADE_MAX: 3.0,
+    CAP: 4000000            // 잠정. 2단계 봇 실측 뒤 확정한다(구상.md §10-2)
+  };
+
+  function runBonus(len) {
+    return len >= 5 ? SCORE.RUN_5PLUS : (len === 4 ? SCORE.RUN_4 : 1.0);
+  }
+  function cascadeMul(k) {
+    return Math.min(SCORE.CASCADE_MAX, 1 + SCORE.CASCADE_STEP * (k - 1));
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 특수블록과 수집품 (구상.md §8) — 1판부터 켠다
+  // 덩어리 크기로 판정한다. 4→줄(가로/세로) · 5→십자 · 6 이상→폭탄(모양 불문).
+  //
+  // ★ 4칸은 '맞춘 방향' 이 곧 '터지는 방향' 이다 — 가로로 맞추면 가로줄, 세로면 세로줄.
+  // 아이템 그림의 화살표가 가리키는 쪽이 터진다. 보고 바로 알 수 있어야 한다.
+  // ──────────────────────────────────────────────────────────────
+  var KIND = { PLAIN: 0, LINE_H: 1, LINE_V: 2, CROSS: 3, BOMB: 4 };
+  var SPECIAL = { 4: KIND.LINE_V, 5: KIND.CROSS, 6: KIND.BOMB };   // 4 는 방향에 따라 갈린다
+  var MARK = { NONE: 0, CHURU: 1, BONE: 2, MILK: 3, YARN: 4 };
+
+  // 덩어리가 가로로 긴가 — 4칸 줄의 방향을 정한다. 정사각이면 세로로 본다.
+  function compHoriz(comp) {
+    var minX = 1e9, maxX = -1, minY = 1e9, maxY = -1, i, x, y;
+    for (i = 0; i < comp.length; i++) {
+      x = xOf(comp[i]); y = yOf(comp[i]);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    return (maxX - minX) > (maxY - minY);
+  }
+
+  // 덩어리 크기 → 태어나는 종류. horiz 를 안 주면 세로줄이다.
+  function kindForSize(n, horiz) {
+    if (n >= 6) return KIND.BOMB;
+    if (n === 5) return KIND.CROSS;
+    if (n === 4) return horiz ? KIND.LINE_H : KIND.LINE_V;
+    return KIND.PLAIN;
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // RNG — 주입해서 같은 시드면 같은 판이 나온다
+  // ──────────────────────────────────────────────────────────────
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 좌표
+  // ──────────────────────────────────────────────────────────────
+  function idx(x, y) { return y * W + x; }
+  function xOf(i) { return i % W; }
+  function yOf(i) { return (i / W) | 0; }
+  function adjacent(a, b) {
+    var dx = Math.abs(xOf(a) - xOf(b)), dy = Math.abs(yOf(a) - yOf(b));
+    return dx + dy === 1;
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 타일 — 색 정수가 아니라 객체다(구상.md §8-1). 매처는 c 만 본다.
+  // id 는 화면이 DOM 손잡이를 붙잡는 열쇠라 논리에서도 보존한다.
+  // ──────────────────────────────────────────────────────────────
+  function mkTile(state, c, kind, mark) {
+    return { c: c, kind: kind || KIND.PLAIN, mark: mark || MARK.NONE, id: state.nextId++ };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 매치 — 평평한 칸집합이 아니라 구간 목록으로 돌려준다(구상.md §8-2)
+  // 가로와 세로가 겹치면 둘 다 세고 겹친 칸은 양쪽에 들어간다(규칙 3).
+  // ──────────────────────────────────────────────────────────────
+  // withShared 를 끄면 구간이 겹치는지 따지지 않는다(막힘 판정처럼 유무만 볼 때).
+  function matchRuns(board, withShared) {
+    var runs = [], x, y, i, run, c;
+
+    for (y = 0; y < H; y++) {                 // 가로
+      run = [];
+      for (x = 0; x <= W; x++) {
+        i = x < W ? idx(x, y) : -1;
+        c = i >= 0 && board[i] ? board[i].c : -1;
+        if (run.length && c === board[run[0]].c) { run.push(i); continue; }
+        if (run.length >= 3) runs.push({ cells: run, len: run.length, dir: 'h' });
+        run = i >= 0 && board[i] ? [i] : [];
+      }
+    }
+    for (x = 0; x < W; x++) {                 // 세로
+      run = [];
+      for (y = 0; y <= H; y++) {
+        i = y < H ? idx(x, y) : -1;
+        c = i >= 0 && board[i] ? board[i].c : -1;
+        if (run.length && c === board[run[0]].c) { run.push(i); continue; }
+        if (run.length >= 3) runs.push({ cells: run, len: run.length, dir: 'v' });
+        run = i >= 0 && board[i] ? [i] : [];
+      }
+    }
+    // L·T자 판정 자리 — "구간이 다른 구간과 칸을 공유하면 특수를 낳지 않는다" 같은 규칙이
+    // 들어올 곳이다. 1차에서는 표시만 해 두고 점수에는 쓰지 않는다(구상.md §8).
+    if (withShared === false) return runs;
+    for (var a = 0; a < runs.length; a++) {
+      runs[a].shared = false;
+      for (var b = 0; b < runs.length; b++) {
+        if (a === b) continue;
+        for (var m = 0; m < runs[a].cells.length; m++) {
+          if (runs[b].cells.indexOf(runs[a].cells[m]) >= 0) { runs[a].shared = true; break; }
+        }
+        if (runs[a].shared) break;
+      }
+    }
+    return runs;
+  }
+
+  // 구간 목록이 덮는 칸들(겹친 칸은 한 번만)
+  function runCells(runs) {
+    var seen = {}, out = [];
+    for (var a = 0; a < runs.length; a++) {
+      for (var m = 0; m < runs[a].cells.length; m++) {
+        var i = runs[a].cells[m];
+        if (!seen[i]) { seen[i] = 1; out.push(i); }
+      }
+    }
+    return out;
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 특수블록 — 덩어리 판정 · 출생 자리 · 발동 영역 (구상.md §8)
+  // 여기 어디에도 난수를 쓰지 않는다. 검사로 못박는다.
+  // ──────────────────────────────────────────────────────────────
+
+  // 터진 칸들을 상하좌우로 이어진 덩어리로 나눈다(연결 성분).
+  // 직선이든 L자든 2x3 덧반이든 한 덩어리로 센다 — 모양을 가리지 않는다.
+  function clusters(cells) {
+    var inSet = {}, seen = {}, out = [], i, m;
+    for (i = 0; i < cells.length; i++) inSet[cells[i]] = 1;
+    for (i = 0; i < cells.length; i++) {
+      var s0 = cells[i];
+      if (seen[s0]) continue;
+      seen[s0] = 1;
+      var stack = [s0], comp = [];
+      while (stack.length) {
+        var cur = stack.pop();
+        comp.push(cur);
+        var x = xOf(cur), y = yOf(cur), nb = [];
+        if (x > 0) nb.push(cur - 1);
+        if (x < W - 1) nb.push(cur + 1);
+        if (y > 0) nb.push(cur - W);
+        if (y < H - 1) nb.push(cur + W);
+        for (m = 0; m < nb.length; m++) {
+          if (inSet[nb[m]] && !seen[nb[m]]) { seen[nb[m]] = 1; stack.push(nb[m]); }
+        }
+      }
+      comp.sort(function (a, b) { return a - b; });
+      out.push(comp);
+    }
+    return out;
+  }
+
+  // 특수가 태어나는 자리 — 플레이어가 민 칸이 그 덩어리에 있으면 거기, 없으면 가운데.
+  // 난수를 쓰지 않으므로 같은 보드·같은 수면 늘 같은 칸이다.
+  function birthCell(comp, prefer) {
+    if (prefer) {
+      for (var i = 0; i < prefer.length; i++) {
+        if (prefer[i] >= 0 && comp.indexOf(prefer[i]) >= 0) return prefer[i];
+      }
+    }
+    return comp[(comp.length / 2) | 0];
+  }
+
+  // 특수 하나가 터뜨리는 칸들. 보드 가장자리에서는 잘린다.
+  function blastCells(board, i) {
+    var t = board[i];
+    if (!t || t.kind === KIND.PLAIN) return [];
+    var out = [], x = xOf(i), y = yOf(i), j, dx, dy, nx, ny;
+    if (t.kind === KIND.LINE_H) {
+      for (j = 0; j < W; j++) out.push(idx(j, y));          // 가로 한 줄
+    } else if (t.kind === KIND.LINE_V) {
+      for (j = 0; j < H; j++) out.push(idx(x, j));          // 세로 한 줄
+    } else if (t.kind === KIND.CROSS) {
+      for (j = 0; j < W; j++) out.push(idx(j, y));
+      for (j = 0; j < H; j++) if (j !== y) out.push(idx(x, j));
+    } else if (t.kind === KIND.BOMB) {
+      for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) {
+        nx = x + dx; ny = y + dy;
+        if (nx >= 0 && nx < W && ny >= 0 && ny < H) out.push(idx(nx, ny));
+      }
+    }
+    return out;
+  }
+
+  // 터지는 칸에 있는 특수를 연쇄로 푼다.
+  // 발동한 특수는 그 수 안에서 다시 발동하지 않는다(무한 루프 빗장).
+  function expandSpecials(board, cells) {
+    var inSet = {}, all = [], queue = [], fired = [], firedSet = {}, i, t0;
+    // 빠른 경로 — 터지는 칸에 특수가 하나도 없으면 중복만 걷어내고 끝낸다.
+    // 수의 대부분이 여기로 빠진다(3매치가 68%).
+    var any = false;
+    for (i = 0; i < cells.length; i++) {
+      t0 = board[cells[i]];
+      if (t0 && t0.kind !== KIND.PLAIN) { any = true; break; }
+    }
+    if (!any) {
+      for (i = 0; i < cells.length; i++) {
+        if (!inSet[cells[i]]) { inSet[cells[i]] = 1; all.push(cells[i]); }
+      }
+      return { cells: all, fired: fired };
+    }
+    for (i = 0; i < cells.length; i++) {
+      if (!inSet[cells[i]]) { inSet[cells[i]] = 1; all.push(cells[i]); queue.push(cells[i]); }
+    }
+    while (queue.length) {
+      var c = queue.shift();
+      if (firedSet[c]) continue;
+      var t = board[c];
+      if (!t || t.kind === KIND.PLAIN) continue;
+      firedSet[c] = 1;
+      fired.push({ cell: c, kind: t.kind });
+      var blast = blastCells(board, c);
+      for (var m = 0; m < blast.length; m++) {
+        var b = blast[m];
+        if (!inSet[b]) { inSet[b] = 1; all.push(b); queue.push(b); }
+      }
+    }
+    return { cells: all, fired: fired };
+  }
+
+  // 보드에 터뜨릴 수 있는 특수가 하나라도 있는가
+  function hasSpecial(board) {
+    for (var i = 0; i < N; i++) if (board[i] && board[i].kind !== KIND.PLAIN) return true;
+    return false;
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 둘 수 있는 수
+  // ──────────────────────────────────────────────────────────────
+  // 한 칸을 지나는 3줄이 있는가. 보드 전체를 훑지 않는다 —
+  // allMoves 가 한 보드에 112쌍을 물어보므로 여기가 가장 뜨거운 자리다.
+  function matchAt(board, i) {
+    if (!board[i]) return false;
+    var c = board[i].c, x = xOf(i), y = yOf(i), n, j, t;
+    n = 1;
+    for (j = x - 1; j >= 0; j--) { t = board[idx(j, y)]; if (!t || t.c !== c) break; n++; }
+    for (j = x + 1; j < W; j++) { t = board[idx(j, y)]; if (!t || t.c !== c) break; n++; }
+    if (n >= 3) return true;
+    n = 1;
+    for (j = y - 1; j >= 0; j--) { t = board[idx(x, j)]; if (!t || t.c !== c) break; n++; }
+    for (j = y + 1; j < H; j++) { t = board[idx(x, j)]; if (!t || t.c !== c) break; n++; }
+    return n >= 3;
+  }
+
+  // 교환으로 생기는 매치는 반드시 그 두 칸 중 하나를 지난다.
+  function wouldMatch(board, a, b) {
+    var t = board[a]; board[a] = board[b]; board[b] = t;
+    var hit = matchAt(board, a) || matchAt(board, b);
+    t = board[a]; board[a] = board[b]; board[b] = t;
+    return hit;
+  }
+  function allMoves(board) {
+    var out = [], x, y, i;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = idx(x, y);
+      if (x + 1 < W && wouldMatch(board, i, idx(x + 1, y))) out.push([i, idx(x + 1, y)]);
+      if (y + 1 < H && wouldMatch(board, i, idx(x, y + 1))) out.push([i, idx(x, y + 1)]);
+    }
+    return out;
+  }
+  // ★ 교환할 수 있는 수가 없어도 터뜨릴 수 있는 특수가 있으면 막힘이 아니다(구상.md §6).
+  // 교환 불가 보드의 92% 가 특수를 들고 있다 — 이걸 빼면 셔플이 플레이어 자산을 흩는다.
+  function hasMove(board) {
+    var x, y, i;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = idx(x, y);
+      if (x + 1 < W && wouldMatch(board, i, idx(x + 1, y))) return true;
+      if (y + 1 < H && wouldMatch(board, i, idx(x, y + 1))) return true;
+    }
+    return hasSpecial(board);
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 제거와 리필 — 각각 한 군데로 모은다(구상.md §8-3, §8-5)
+  // ──────────────────────────────────────────────────────────────
+  function clearCells(board, cells, cause) {
+    for (var m = 0; m < cells.length; m++) board[cells[m]] = null;
+    return { cells: cells, cause: cause || 'run' };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 수집품 예산제 (구상.md §3) — 확률이 아니다. 목표가 15개면 정확히 15개가 나온다.
+  // 난수는 '어느 종류를 붙이나' 와 '초기 배치를 어느 칸에' 에만 쓰고,
+  // 그 난수는 보드 rng 와 분리한 mrng 다. 안 그러면 기존 검사의 보드 지문이 어긋난다.
+  // ──────────────────────────────────────────────────────────────
+
+  // 남은 예산이 있는 종류 중 하나를 고른다(남은 예산에 비례).
+  function pickMark(c, rnd) {
+    var sum = 0, i;
+    for (i = 0; i < c.budget.length; i++) sum += c.budget[i];
+    if (sum <= 0) return 0;
+    var r = rnd() * sum;
+    for (i = 0; i < c.budget.length; i++) {
+      r -= c.budget[i];
+      if (r < 0) { c.budget[i]--; c.placed++; return i + 1; }   // MARK 는 1부터
+    }
+    for (i = c.budget.length - 1; i >= 0; i--) {                 // 떠내려간 끝자리 보정
+      if (c.budget[i] > 0) { c.budget[i]--; c.placed++; return i + 1; }
+    }
+    return 0;
+  }
+
+  // 한 수가 시작될 때 이번 수의 할당량을 정한다.
+  // releaseBy 수까지 남은 예산을 고르게 편다 — 분수 누적기라 난수가 없고 반드시 다 나간다.
+  // ★ releaseBy 가 두 번째 난이도 축이다. 끝수에 가까울수록 어렵다 —
+  // 마지막 수에 떨어진 수집품은 그 판에서 먹을 수 없기 때문이다.
+  function planRelease(c, movesUsed) {
+    if (!c || c.placed >= c.total) return 0;
+    var leftMoves = Math.max(1, c.releaseBy - movesUsed);
+    c.acc += (c.total - c.placed) / leftMoves;
+    var n = Math.floor(c.acc);
+    c.acc -= n;
+    return Math.min(n, c.total - c.placed);
+  }
+
+  // 판 시작 — 목표의 20% 를 보드에 깐다(구상.md §3, 사용자 확정)
+  //
+  // ★ slack(여유분) 이 왜 있나 — 측정에서 찾은 구조적 함정이다.
+  // 바닥에 가라앉은 타일은 그 칸 자체가 터져야만 색이 바뀐다. 구석은 이웃이 둘뿐이라
+  // 매치 기회가 구조적으로 적어, 마지막 한 개가 거기 갇히면 90수를 줘도 못 깨는 판이 4.5% 났다.
+  // 목표 개수만 정확히 뿌리면 "운으로 못 깨는 판이 없게" 라는 요구가 깨진다.
+  // 그래서 뿌리는 양에만 여유를 두고, 플레이어에게 보여 주는 목표는 그대로 둔다.
+  // 15개가 목표면 15개는 반드시 다 떨어진다 — 그 위로 몇 개가 더 떨어질 뿐이다.
+  function initCollect(state, board, stage) {
+    var goal = stage.goal.slice();
+    var slack = stage.slack === undefined ? 0.15 : stage.slack;   // 측정으로 고른 값(§3)
+    var budget = [], total = 0, i;
+    for (i = 0; i < goal.length; i++) {
+      budget.push(goal[i] > 0 ? Math.ceil(goal[i] * (1 + slack)) : 0);
+      total += budget[i];
+    }
+    var c = {
+      goal: goal, total: total, got: [], budget: budget, placed: 0,
+      moveCap: stage.moveCap,
+      // ★ 난간 — 마지막 3수에는 새 간식이 안 떨어진다.
+      // refill 은 새 타일을 그 열 꼭대기에 넣으므로, 끝수에 태어난 표식은 걷을 시간이 없다.
+      // 그러면 '다 모았는데 마지막 하나가 하늘에서 떨어지며 졌다' 가 되어 카운터가 거짓말처럼 읽힌다.
+      // 1~5판에는 효과가 없고(실측 19/13/19/20/24 대 moveCap 43/23/29/27/28), release 가 0.9 를
+      // 넘는 뒷판에서만 걸린다. release 를 난이도 축으로 쓰는 폭이 끝에서 조금 깎일 뿐이다.
+      releaseBy: Math.max(1, Math.min(stage.moveCap - 3,
+                                      Math.round(stage.moveCap * (stage.release || 1)))),
+      acc: 0, quota: 0
+    };
+    for (i = 0; i < goal.length; i++) c.got.push(0);
+    state.collect = c;
+
+    var seedCount = Math.round(total * 0.20);     // 보드에 깔고 시작하는 몫(사용자 확정 20%)
+    var tries = 0;
+    while (seedCount > 0 && tries < N * 4) {
+      tries++;
+      var cell = (state.mrng() * N) | 0;
+      if (!board[cell] || board[cell].mark) continue;
+      var m = pickMark(c, state.mrng);
+      if (!m) break;
+      board[cell].mark = m;
+      seedCount--;
+    }
+    return c;
+  }
+
+  // 리필의 단일 지점. 나중에 '줄 서는 고양이'로 갈아끼울 수 있게 여기만 고치면 되게 둔다.
+  // falls 는 기존 타일의 이동, spawns 는 꼭대기에서 새로 들어오는 타일이다.
+  function refill(state, board) {
+    var falls = [], spawns = [], x, y, write, read;
+    for (x = 0; x < W; x++) {
+      write = H - 1;
+      for (y = H - 1; y >= 0; y--) {
+        read = idx(x, y);
+        if (!board[read]) continue;
+        if (read !== idx(x, write)) {
+          falls.push({ id: board[read].id, from: read, to: idx(x, write) });
+          board[idx(x, write)] = board[read];
+          board[read] = null;
+        }
+        write--;
+      }
+      for (y = write; y >= 0; y--) {                  // 꼭대기 위에서 들어온다
+        var t = mkTile(state, (state.rng() * COLORS) | 0);
+        var c = state.collect;
+        if (c && c.quota > 0 && c.placed < c.total) {
+          var m = pickMark(c, state.mrng);
+          if (m) { t.mark = m; c.quota--; }
+        }
+        board[idx(x, y)] = t;
+        spawns.push({ id: t.id, c: t.c, mark: t.mark, to: idx(x, y), above: write - y + 1 });
+      }
+    }
+    return { falls: falls, spawns: spawns };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 점수 — extraCells 는 1차에서 늘 빈 배열이다(구상.md §8-4)
+  // ──────────────────────────────────────────────────────────────
+  function stepScore(runs, extraCells, k) {
+    var base = 0, a;
+    for (a = 0; a < runs.length; a++) {
+      base += runs[a].len * SCORE.BASE_PER_CELL * runBonus(runs[a].len);
+    }
+    if (extraCells) base += extraCells.length * SCORE.BASE_PER_CELL;   // 구간 보너스 없음
+    return Math.round(base * cascadeMul(k));
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 보드 만들기 — 매치 없고 둘 수 있는 수가 있는 상태로(규칙 1)
+  // ──────────────────────────────────────────────────────────────
+  function fillFresh(state, board) {
+    for (var i = 0; i < N; i++) board[i] = mkTile(state, (state.rng() * COLORS) | 0);
+  }
+  function gen(state) {
+    var board = new Array(N), guard = 0;
+    do {
+      fillFresh(state, board);
+      // 시작 매치는 국소 수선으로 지운다(섞기와 같은 방식)
+      // 새로 만드는 중이라 색을 바꿔 지운다(구성을 지킬 것이 아직 없다)
+      if (repairByRecolor(state, board) && hasMove(board)) return board;
+    } while (++guard < 100);
+    return board;   // 여기까지 오는 일은 없다. 종료 보장용.
+  }
+
+  // 보드를 만들 때 쓰는 수선 — 매치된 칸의 색을 바꾼다
+  function repairByRecolor(state, board) {
+    for (var tries = 0; tries < MS_REPAIR; tries++) {
+      var runs = matchRuns(board);
+      if (!runs.length) return true;
+      var cell = runs[0].cells[(state.rng() * runs[0].cells.length) | 0];
+      var old = board[cell].c, c;
+      do { c = (state.rng() * COLORS) | 0; } while (c === old && COLORS > 1);
+      board[cell].c = c;
+    }
+    return matchRuns(board).length === 0;
+  }
+
+  // 섞을 때 쓰는 국소 수선 — 매치된 첫 칸을 '다른 색' 무작위 칸과 교환한다.
+  // 색을 바꾸지 않으므로 타일 구성이 보존된다(구상.md §6-②).
+  // 평균 2.7회·최악 16회로 끝난다 — 거절하고 다시 섞기(중앙 9회·최악 45회)보다 싸다.
+  function repairBySwap(state, board) {
+    for (var tries = 0; tries < MS_REPAIR; tries++) {
+      var runs = matchRuns(board);
+      if (!runs.length) return true;
+      var cell = runs[0].cells[(state.rng() * runs[0].cells.length) | 0];
+      var mine = board[cell].c;
+      // 다른 색을 가진 칸 중 하나와 바꾼다
+      var start = (state.rng() * N) | 0, j = -1;
+      for (var n = 0; n < N; n++) {
+        var cand = (start + n) % N;
+        if (board[cand] && board[cand].c !== mine) { j = cand; break; }
+      }
+      if (j < 0) return false;                  // 한 색만 남은 보드. 섞어서 될 일이 아니다.
+      var t = board[cell]; board[cell] = board[j]; board[j] = t;
+    }
+    return matchRuns(board).length === 0;
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 섞기 (구상.md §6) — 순열 → 국소 수선 → 재시도 10 → 새로 만들기
+  // '거절하고 다시 섞기' 는 쓰지 않는다. 순열 86.6% 가 즉시매치를 품는다.
+  // ──────────────────────────────────────────────────────────────
+  function shuffle(state, board) {
+    var before = board.slice(), i, j, t;
+    for (var attempt = 0; attempt < SHUFFLE_TRIES; attempt++) {
+      for (i = 0; i < N; i++) board[i] = before[i];
+      for (i = N - 1; i > 0; i--) {                       // Fisher-Yates, 타일 구성 보존
+        j = (state.rng() * (i + 1)) | 0;
+        t = board[i]; board[i] = board[j]; board[j] = t;
+      }
+      if (repairBySwap(state, board) && hasMove(board)) {
+        return { how: 'permute', attempts: attempt + 1 };
+      }
+    }
+    // ★ 빗장 — 순열로 못 풀어 보드를 통째로 새로 만든다(250만 수 동안 0회).
+    // 새 보드에는 표식이 없으니, 판 위에서 함께 사라지는 몫을 장부에 돌려준다.
+    // 안 돌려주면 placed 가 '이미 뿌린 것' 으로 세어 남은 예산이 모자라고,
+    // 아직 모자란 종류를 채울 방법이 없는 판 — 수를 다 써야만 끝나는 판 — 이 된다.
+    // total 은 건드리지 않는다. 뿌릴 총량은 그대로고 '아직 안 뿌린 몫' 이 늘어난 것이라,
+    // total - placed = Σbudget 이 그대로 지켜진다(sweepDone 주석의 그 산술).
+    // 다 모은 종류는 budget 이 0 이고 표식도 이미 걷혔으니 셀 것이 없다 — 그래도 한 번 거른다.
+    // 새 보드에 20% 를 다시 심지는 않는다. planRelease 가 남은 수에 걸쳐 내려 주고,
+    // releaseBy 를 지났으면 한 수에 쏟아낸다 — 어느 쪽이든 길은 다시 열린다.
+    // before 를 센다 — board 는 순열로 뒤섞였을 뿐 타일 구성이 같아 개수는 둘이 같다.
+    var col = state.collect, mk;
+    if (col) {
+      for (i = 0; i < N; i++) {
+        mk = before[i] && before[i].mark;
+        if (!mk) continue;
+        if (col.goal[mk - 1] > 0 && col.got[mk - 1] >= col.goal[mk - 1]) continue;
+        col.budget[mk - 1]++;
+        col.placed--;
+      }
+    }
+    var fresh = gen(state);
+    for (i = 0; i < N; i++) board[i] = fresh[i];
+    return { how: 'regen', attempts: SHUFFLE_TRIES };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 연쇄를 통째로 풀어 단계 목록(대본)을 돌려준다
+  // 화면은 이 대본만 읽고 그린다. 논리는 여기서 이미 끝나 있다(구상.md §5).
+  // ──────────────────────────────────────────────────────────────
+  // prefer 는 플레이어가 민 칸들. 첫 단계에서만 쓴다(연쇄로 생긴 특수는 덩어리 가운데).
+  // state.specials === false 면 특수를 끈다 — 측정과 옛 검사 재현용 스위치일 뿐,
+  // 게임은 1판부터 켜고 논다(구상.md §8).
+  function resolve(state, board, prefer) {
+    var steps = [], total = 0, k = 1, m, a;
+    var on = state.specials !== false;
+    for (;;) {
+      var runs = matchRuns(board);
+      if (!runs.length) break;
+      var base = runCells(runs);
+
+      // ① 출생 — 발동으로 늘어나기 전의 '매치 덩어리' 로만 판정한다
+      var births = [];
+      if (on && base.length >= 4) {              // 3칸뿐이면 특수가 안 생긴다 — 가장 흔한 길
+        var comps = clusters(base);
+        for (a = 0; a < comps.length; a++) {
+          var kd = kindForSize(comps[a].length, compHoriz(comps[a]));
+          if (kd === KIND.PLAIN) continue;
+          var bc = birthCell(comps[a], k === 1 ? prefer : null);
+          births.push({ cell: bc, kind: kd, c: board[bc].c });
+        }
+      }
+
+      // ② 발동 — 터지는 칸에 있는 특수를 연쇄로 푼다
+      var ex = on ? expandSpecials(board, base) : { cells: base, fired: [] };
+
+      // ③ 지우기 전에 id·수집품을 챙긴다. 화면은 칸 번호가 아니라 id 로 DOM 을 붙잡는다.
+      var cells = [], ids = [], got = [];
+      for (m = 0; m < ex.cells.length; m++) {
+        var t = board[ex.cells[m]];
+        if (!t) continue;
+        cells.push(ex.cells[m]);
+        ids.push(t.id);
+        if (t.mark) got.push({ cell: ex.cells[m], mark: t.mark });   // mark 없는 옛 타일도 안전
+      }
+
+      // ④ 점수 — 발동으로 늘어난 칸은 구간 보너스를 안 받는다
+      var extra = [];
+      if (cells.length > base.length) {
+        var baseSet = {};
+        for (m = 0; m < base.length; m++) baseSet[base[m]] = 1;
+        for (m = 0; m < cells.length; m++) if (!baseSet[cells[m]]) extra.push(cells[m]);
+      }
+      var sc = stepScore(runs, extra, k);
+
+      clearCells(board, cells, 'run');
+
+      // ⑤ 태어난 특수를 지워진 자리에 놓는다 — 리필이 그 칸을 메우지 않는다
+      for (a = 0; a < births.length; a++) {
+        var nt = mkTile(state, births[a].c, births[a].kind, MARK.NONE);
+        board[births[a].cell] = nt;
+        births[a].id = nt.id;
+      }
+
+      var moved = refill(state, board);
+      steps.push({
+        k: k, runs: runs, cleared: cells, clearedIds: ids, score: sc,
+        falls: moved.falls, spawns: moved.spawns,
+        fired: ex.fired, births: births, got: got,
+        // 첫 터짐에 슬로우를 싣는다. 화면의 stepTick 이 st.ms 만큼 쉬므로 화면 변경이 없다.
+        ms: k <= MS.maxSteps ? (stepMs(k) + (k === 1 ? MS.slow : 0)) : 0
+      });
+      total += sc;
+      k++;
+    }
+    return { steps: steps, score: total, ms: steps.length ? moveMs(steps.length) : 0 };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 한 수 — 거절이면 보드를 건드리지 않는다(구상.md §5)
+  // ──────────────────────────────────────────────────────────────
+  function tryMove(state, board, a, b) {
+    if (!adjacent(a, b) || !board[a] || !board[b]) {
+      return { ok: false, reason: 'invalid', ms: 0 };
+    }
+    if (!wouldMatch(board, a, b)) {
+      return { ok: false, reason: 'nomatch', ms: MS.swap + MS.back };
+    }
+    var t = board[a]; board[a] = board[b]; board[b] = t;
+    var res = resolve(state, board, [b, a]);
+    return {
+      ok: true, swap: [a, b], steps: res.steps,
+      score: res.score, ms: res.ms,
+      stuck: !hasMove(board)
+    };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 판 — 시계를 주입받는다. performance 도 Date 도 쓰지 않는다.
+  // ──────────────────────────────────────────────────────────────
+  var ROUND_MS = 60000;
+
+  function newGame(seed, opts) {
+    var state = {
+      nextId: 1, rng: mulberry32(seed >>> 0), seed: seed >>> 0,
+      mrng: mulberry32((seed ^ 0x9E3779B9) >>> 0),    // 표식 전용. 보드 rng 와 섞지 않는다.
+      specials: !(opts && opts.specials === false),
+      collect: null
+    };
+    var g = {
+      state: state,
+      board: null,
+      score: 0,
+      left: ROUND_MS,
+      over: false,
+      moves: 0,
+      shuffles: 0,
+      maxChain: 0,
+      stage: null,
+      cleared: false,
+      failed: false
+    };
+    g.board = gen(state);
+    if (opts && opts.stage) {
+      g.stage = opts.stage;
+      initCollect(state, g.board, opts.stage);
+      g.movesLeft = opts.stage.moveCap;
+    }
+    return g;
+  }
+
+  // dt 를 더해 시계를 돌린다. 셔플 중에는 부르지 않는다(§6).
+  function tick(g, dt) {
+    if (g.over) return g;
+    g.left -= Math.min(100, Math.max(0, dt));     // 프레임이 밀려도 한 번에 100ms 넘게 안 간다
+    if (g.left <= 0) { g.left = 0; g.over = true; }
+    return g;
+  }
+
+  // 한 수를 둔다. 끝난 판에서도 마지막 수의 연쇄는 끝까지 계산한다(규칙 7) —
+  // 그 판정은 화면이 한다. core 는 시간을 보지 않는다.
+  // 한 수의 결과를 판에 반영한다. 교환과 특수 탭이 같은 길을 쓴다.
+  function applyResult(g, r) {
+    if (!r.ok) return r;
+    var c = g.state.collect, i, m;
+    g.score = Math.min(SCORE.CAP, g.score + r.score);
+    g.moves++;
+    for (i = 0; i < r.steps.length; i++) {
+      if (r.steps[i].k > g.maxChain) g.maxChain = r.steps[i].k;
+      if (c) {
+        var got = r.steps[i].got;
+        for (m = 0; m < got.length; m++) c.got[got[m].mark - 1]++;
+      }
+    }
+    if (c) {
+      if (c.quota > 0) { c.acc += c.quota; c.quota = 0; }   // 못 붙인 몫은 다음 수로
+      g.movesLeft = Math.max(0, c.moveCap - g.moves);
+      r.got = c.got.slice();
+      r.left = goalLeft(c);
+      // ★ 목표를 채우는 순간 끝난다. 마지막 수의 연쇄로 채워도 클리어다.
+      if (r.left === 0) {
+        g.cleared = true; g.over = true;
+        var last = r.steps[r.steps.length - 1];           // 채운 그 터짐을 더 길게 뗀다
+        if (last && last.ms > 0) last.ms = Math.max(last.ms, MS.slowClear);
+      }
+      else {
+        // 클리어가 아닐 때만 걷는다 — 다 모으면 모든 표식이 대상이 되어 승리 연출 중에 판이 비는다.
+        r.swept = sweepDone(c, g.board);
+        if (g.movesLeft === 0) { g.failed = true; g.over = true; }
+      }
+    }
+    return r;
+  }
+
+  function play(g, a, b) {
+    var c = g.state.collect;
+    if (c) c.quota = planRelease(c, g.moves);          // 이번 수의 할당량
+    return applyResult(g, tryMove(g.state, g.board, a, b));
+  }
+
+  // 집은 특수를 다시 탭해 터뜨린다. ★ 한 수를 쓴다.
+  // 화면은 연출이 도는 동안 이걸 부르지 않는다 — 수를 날리는 오입력이 되기 때문이다(구상.md §8).
+  function playTap(g, i) {
+    var board = g.board, state = g.state, m;
+    var t = board[i];
+    if (!t || t.kind === KIND.PLAIN) return { ok: false, reason: 'notspecial', ms: 0 };
+    var c = state.collect;
+    if (c) c.quota = planRelease(c, g.moves);
+
+    var ex = expandSpecials(board, [i]);
+    var cells = [], ids = [], got = [];
+    for (m = 0; m < ex.cells.length; m++) {
+      var tt = board[ex.cells[m]];
+      if (!tt) continue;
+      cells.push(ex.cells[m]); ids.push(tt.id);
+      if (tt.mark) got.push({ cell: ex.cells[m], mark: tt.mark });
+    }
+    var sc = stepScore([], cells, 1);          // 구간이 없으니 칸 점수만
+    clearCells(board, cells, 'tap');
+    var moved = refill(state, board);
+    var steps = [{
+      k: 1, runs: [], cleared: cells, clearedIds: ids, score: sc,
+      falls: moved.falls, spawns: moved.spawns,
+      fired: ex.fired, births: [], got: got, ms: stepMs(1) + MS.slow
+    }];
+    var rest = resolve(state, board);          // 이어지는 연쇄는 평소 길로
+    for (m = 0; m < rest.steps.length; m++) {
+      var st = rest.steps[m];
+      st.k = m + 2;
+      st.ms = st.k <= MS.maxSteps ? stepMs(st.k) : 0;
+      steps.push(st);
+    }
+    return applyResult(g, {
+      ok: true, tap: i, steps: steps, score: sc + rest.score,
+      ms: moveMs(steps.length), stuck: !hasMove(board)
+    });
+  }
+
+  // ★ 다 모은 종류는 그 자리에서 판을 떠난다 (사용자 요청 12-17)
+  //
+  // 여유분(slack) 이 있으니 목표가 10개여도 12개가 떨어진다. 다 모은 뒤에도 남은 두 개가
+  // 아직 모자란 종류와 똑같은 얼굴로 섞여 내려오면, 무엇을 더 걷어야 하는지 판이 거짓말을 한다.
+  // 여유분을 없애는 길도 있지만 그건 '운으로 못 깨는 판' 을 4.5% 되살린다(initCollect 주석).
+  // 그래서 뿌리는 양은 그대로 두고, 다 모은 순간 두 가지를 한다 —
+  //   ① 남은 예산을 회수해 그 종류가 더는 안 떨어지게 하고(total 도 같이 줄여 할당량 산술을 맞춘다)
+  //   ② 판에 남은 그 표식을 뗼다. 타일은 그대로 둔다 — 지우면 공짜 연쇄가 된다.
+  //
+  // total 은 아직 안 뿌린 몫만 줄이므로 total - placed 가 음수로 가지 않는다
+  // (둘의 차는 언제나 남은 예산의 합이다). pickMark 는 남은 예산 비례로 고르므로,
+  // 회수한 순간부터 아직 모자란 종류만 내려온다.
+  function sweepDone(c, board) {
+    var swept = [], i, t, g;
+    for (i = 0; i < c.goal.length; i++) {
+      if (c.goal[i] <= 0 || c.got[i] < c.goal[i]) continue;
+      if (c.budget[i] > 0) { c.total -= c.budget[i]; c.budget[i] = 0; }
+    }
+    for (i = 0; i < N; i++) {
+      t = board[i];
+      if (!t || !t.mark) continue;
+      g = c.goal[t.mark - 1];
+      if (g > 0 && c.got[t.mark - 1] >= g) {
+        swept.push({ cell: i, mark: t.mark });
+        t.mark = MARK.NONE;
+      }
+    }
+    return swept;
+  }
+
+  // 아직 모자란 개수의 합. 종류별로 따로 채워야 한다.
+  function goalLeft(c) {
+    var n = 0;
+    for (var i = 0; i < c.goal.length; i++) n += Math.max(0, c.goal[i] - c.got[i]);
+    return n;
+  }
+
+  function doShuffle(g) {
+    g.shuffles++;
+    var r = shuffle(g.state, g.board);
+    r.ms = MS.shuffle;
+    return r;
+  }
+
+  // 보드를 글자 하나로 — 검사가 core 와 화면을 맞대 볼 때 쓴다
+  function fingerprint(board) {
+    var s = '';
+    for (var i = 0; i < N; i++) s += board[i] ? board[i].c : '-';
+    return s;
+  }
+
+  var API = {
+    W: W, H: H, COLORS: COLORS, N: N, ROUND_MS: ROUND_MS,
+    MS: MS, SCORE: SCORE, KIND: KIND, SPECIAL: SPECIAL, MARK: MARK,
+    decay: decay, stepMs: stepMs, moveMs: moveMs,
+    runBonus: runBonus, cascadeMul: cascadeMul, stepScore: stepScore,
+    mulberry32: mulberry32,
+    idx: idx, xOf: xOf, yOf: yOf, adjacent: adjacent,
+    matchRuns: matchRuns, matchAt: matchAt, runCells: runCells,
+    wouldMatch: wouldMatch, allMoves: allMoves, hasMove: hasMove,
+    clearCells: clearCells, refill: refill, mkTile: mkTile,
+    kindForSize: kindForSize, compHoriz: compHoriz, clusters: clusters, birthCell: birthCell,
+    blastCells: blastCells, expandSpecials: expandSpecials, hasSpecial: hasSpecial,
+    repairByRecolor: repairByRecolor, repairBySwap: repairBySwap,
+    pickMark: pickMark, planRelease: planRelease, initCollect: initCollect, goalLeft: goalLeft,
+    gen: gen, shuffle: shuffle, resolve: resolve, tryMove: tryMove,
+    newGame: newGame, tick: tick, play: play, playTap: playTap,
+    applyResult: applyResult, doShuffle: doShuffle,
+    fingerprint: fingerprint
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.PangCore = API;
+})(this);
+</script>
+<script>// 냥냥팡 판 데이터 — 검토/서른판만들기.js 가 측정해서 만든다. 측정 없이 손으로 고치지 않는다.
+//
+// 12-17 '다 모은 종류는 안 내려온다' 가 들어가자 목표 총개수가 큰 판이 쉬워졌다 —
+// 30개 넘는 판(23·24·27~30판) +2.7~+5.1%p, 29개인 26판 +1.7%p, 그 아래는 ±2%p 로 표본 오차 안.
+// 그 일곱 판의 moveCap 을 하나씩 깎아 설계 목표로 되돌렸다(검토/뒷판재조율.js · 시드 1000000+7919s).
+// 밑의 표는 그 뒤 **다른 시드**로 다시 잰 값이다(검토/독립시드재기.js · 2000000+6691s · 1200판).
+// cap 을 고른 측정과 보고 수치를 나눈 이유 — 세 후보 중 target 에 가장 가까운 것을 고르면
+// 같은 시드 위에서는 잡음까지 같이 고르게 된다(승자의 저주). 1200판의 1σ 는 약 1.4%p 다.
+//
+// goal 은 [츄르, 생선뼈, 우유, 털실공]. 0 인 종류는 그 판에 안 나오고 화면에도 안 뜬다.
+// moveCap 은 목표 클리어율에서 역산한 값이고, release 는 마지막 수집품이 나오는 시점이다.
+//
+// 난이도 곡선은 1판 97% → 30판 33%, 여섯 판이 한 묶음이고 묶음 첫 판에서 한 번 쉬워지는 톱니다.
+// 난이도는 종류 수·release·개수 셋으로 올린다. release 는 0.8 을 넘기지 않는다 —
+// 더 올리면 간식이 끝까지 쏟아져, 어렵게 만들려 수를 깎을수록 판이 짧아진다.
+//
+// 측정 (사람 근사 봇 1200판 · 괄호는 무작위 봇)
+//   ── 묶음 1 — 한 종류씩 익힌다 ──
+//   1판  츄르 5                         32수 · rel 0.45  →  97.4% (80.3%) · 깬 판 평균 16.0수
+//   2판  생선뼈 7                        24수 · rel 0.48  →  96.3% (69.2%) · 깬 판 평균 13.6수
+//   3판  우유 8                         22수 · rel 0.52  →  93.5% (58.3%) · 깬 판 평균 13.3수
+//   4판  털실공 9                        24수 · rel 0.56  →  93.3% (54.0%) · 깬 판 평균 15.3수
+//   5판  츄르 11                        25수 · rel 0.60  →  89.2% (43.3%) · 깬 판 평균 17.4수
+//   6판  생선뼈 12                       26수 · rel 0.64  →  87.6% (39.7%) · 깬 판 평균 19.1수
+//   ── 묶음 2 — 두 종류 ──
+//   7판  츄르 5 + 우유 5                  30수 · rel 0.50  →  91.9% (57.9%) · 깬 판 평균 18.3수
+//   8판  생선뼈 6 + 털실공 6                31수 · rel 0.54  →  88.4% (49.8%) · 깬 판 평균 20.7수
+//   9판  츄르 7 + 생선뼈 6                 26수 · rel 0.58  →  86.1% (41.5%) · 깬 판 평균 17.9수
+//  10판  우유 8 + 털실공 7                 22수 · rel 0.62  →  86.3% (30.3%) · 깬 판 평균 16.4수
+//  11판  츄르 9 + 우유 8                  22수 · rel 0.66  →  79.1% (21.5%) · 깬 판 평균 17.2수
+//  12판  생선뼈 10 + 털실공 9               26수 · rel 0.70  →  83.9% (29.7%) · 깬 판 평균 20.5수
+//   ── 묶음 3 — 세 종류 ──
+//  13판  츄르 5 + 우유 5 + 털실공 4          28수 · rel 0.54  →  82.3% (39.2%) · 깬 판 평균 19.0수
+//  14판  츄르 6 + 생선뼈 5 + 우유 5          29수 · rel 0.58  →  79.8% (34.3%) · 깬 판 평균 20.8수
+//  15판  츄르 7 + 우유 6 + 털실공 6          27수 · rel 0.62  →  77.8% (26.1%) · 깬 판 평균 20.6수
+//  16판  츄르 8 + 생선뼈 7 + 털실공 6         22수 · rel 0.66  →  70.8% (13.4%) · 깬 판 평균 17.8수
+//  17판  생선뼈 8 + 우유 8 + 털실공 7         20수 · rel 0.70  →  71.6% (11.2%) · 깬 판 평균 16.6수
+//  18판  츄르 9 + 우유 9 + 털실공 8          21수 · rel 0.74  →  63.7% (6.5%) · 깬 판 평균 18.2수
+//   ── 묶음 4 — 네 종류 ──
+//  19판  츄르 5 + 생선뼈 4 + 우유 4 + 털실공 3  22수 · rel 0.56  →  70.8% (21.3%) · 깬 판 평균 16.3수
+//  20판  츄르 6 + 생선뼈 5 + 우유 5 + 털실공 4  24수 · rel 0.60  →  67.3% (16.8%) · 깬 판 평균 18.3수
+//  21판  츄르 7 + 생선뼈 6 + 우유 5 + 털실공 5  23수 · rel 0.64  →  64.1% (11.1%) · 깬 판 평균 18.6수
+//  22판  츄르 7 + 생선뼈 7 + 우유 6 + 털실공 6  21수 · rel 0.68  →  59.9% (7.6%) · 깬 판 평균 17.4수
+//  23판  츄르 8 + 생선뼈 8 + 우유 7 + 털실공 7  18수 · rel 0.72  →  51.7% (3.8%) · 깬 판 평균 15.9수
+//  24판  츄르 9 + 생선뼈 8 + 우유 8 + 털실공 8  19수 · rel 0.76  →  50.7% (3.8%) · 깬 판 평균 17.0수
+//   ── 묶음 5 — 마지막 고비 ──
+//  25판  츄르 7 + 생선뼈 6 + 우유 6 + 털실공 6  20수 · rel 0.62  →  57.6% (6.8%) · 깬 판 평균 16.4수
+//  26판  츄르 8 + 생선뼈 7 + 우유 7 + 털실공 7  16수 · rel 0.66  →  49.0% (2.8%) · 깬 판 평균 14.2수
+//  27판  츄르 8 + 생선뼈 8 + 우유 8 + 털실공 7  17수 · rel 0.70  →  46.3% (2.9%) · 깬 판 평균 15.2수
+//  28판  츄르 9 + 생선뼈 9 + 우유 8 + 털실공 8  18수 · rel 0.74  →  45.0% (2.6%) · 깬 판 평균 16.1수
+//  29판  츄르 10 + 생선뼈 9 + 우유 9 + 털실공 9 19수 · rel 0.77  →  38.1% (1.8%) · 깬 판 평균 17.4수
+//  30판  츄르 10 + 생선뼈 10 + 우유 10 + 털실공 9 19수 · rel 0.80  →  32.8% (1.3%) · 깬 판 평균 17.8수
+(function (root) {
+  'use strict';
+  var STAGES = [
+    { n:  1, goal: [ 5,  0,  0,  0], moveCap: 32, release: 0.45 },
+    { n:  2, goal: [ 0,  7,  0,  0], moveCap: 24, release: 0.48 },
+    { n:  3, goal: [ 0,  0,  8,  0], moveCap: 22, release: 0.52 },
+    { n:  4, goal: [ 0,  0,  0,  9], moveCap: 24, release: 0.56 },
+    { n:  5, goal: [11,  0,  0,  0], moveCap: 25, release: 0.60 },
+    { n:  6, goal: [ 0, 12,  0,  0], moveCap: 26, release: 0.64 },
+    { n:  7, goal: [ 5,  0,  5,  0], moveCap: 30, release: 0.50 },
+    { n:  8, goal: [ 0,  6,  0,  6], moveCap: 31, release: 0.54 },
+    { n:  9, goal: [ 7,  6,  0,  0], moveCap: 26, release: 0.58 },
+    { n: 10, goal: [ 0,  0,  8,  7], moveCap: 22, release: 0.62 },
+    { n: 11, goal: [ 9,  0,  8,  0], moveCap: 22, release: 0.66 },
+    { n: 12, goal: [ 0, 10,  0,  9], moveCap: 26, release: 0.70 },
+    { n: 13, goal: [ 5,  0,  5,  4], moveCap: 28, release: 0.54 },
+    { n: 14, goal: [ 6,  5,  5,  0], moveCap: 29, release: 0.58 },
+    { n: 15, goal: [ 7,  0,  6,  6], moveCap: 27, release: 0.62 },
+    { n: 16, goal: [ 8,  7,  0,  6], moveCap: 22, release: 0.66 },
+    { n: 17, goal: [ 0,  8,  8,  7], moveCap: 20, release: 0.70 },
+    { n: 18, goal: [ 9,  0,  9,  8], moveCap: 21, release: 0.74 },
+    { n: 19, goal: [ 5,  4,  4,  3], moveCap: 22, release: 0.56 },
+    { n: 20, goal: [ 6,  5,  5,  4], moveCap: 24, release: 0.60 },
+    { n: 21, goal: [ 7,  6,  5,  5], moveCap: 23, release: 0.64 },
+    { n: 22, goal: [ 7,  7,  6,  6], moveCap: 21, release: 0.68 },
+    { n: 23, goal: [ 8,  8,  7,  7], moveCap: 18, release: 0.72 },
+    { n: 24, goal: [ 9,  8,  8,  8], moveCap: 19, release: 0.76 },
+    { n: 25, goal: [ 7,  6,  6,  6], moveCap: 20, release: 0.62 },
+    { n: 26, goal: [ 8,  7,  7,  7], moveCap: 16, release: 0.66 },
+    { n: 27, goal: [ 8,  8,  8,  7], moveCap: 17, release: 0.70 },
+    { n: 28, goal: [ 9,  9,  8,  8], moveCap: 18, release: 0.74 },
+    { n: 29, goal: [10,  9,  9,  9], moveCap: 19, release: 0.77 },
+    { n: 30, goal: [10, 10, 10,  9], moveCap: 19, release: 0.80 }
+  ];
+  if (typeof module !== 'undefined' && module.exports) module.exports = STAGES;
+  else root.PangStages = STAGES;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+// 냥냥팡 소리 — 외부 음원을 싣지 않고 Web Audio 로 그 자리에서 음을 찍는다 (2·3호와 같은 방식)
+//
+// 저장 키는 pang_* 다. 3호의 sendoff_* 를 그대로 베끼면 같은 오리진이라 3호의 음소거까지 같이 바뀐다.
+// 엔진(세션 처리·버스·BGM 시퀀서)은 3호에서 가져왔고, 곡과 효과음은 이 게임 것이다.
+(function (root) {
+  'use strict';
+  var doc = typeof document !== 'undefined' ? document : null;
+  function store(k, v) {
+    try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {}
+    return null;
+  }
+
+  var AC = null, MASTER = null, NOISE = null, JIT = 1, muted = store('pang_mute') === '1';
+  // 아이폰: 웹 소리를 '주변음' 으로 취급해 측면 무음 스위치에 막히고, 앱 전환 뒤 'interrupted' 로 멈춘다
+  var silentEl = null;
+  // 무음 스위치를 이기는 경로(playback 세션 + 무음 WAV 루프)는 폰의 다른 앱 소리를 끊는다. 기본은 끔.
+  // 켜려면 콘솔에서 localStorage.setItem('pang_loud','1'). 버튼은 두지 않는다 — 끄는 법을 모르는 사람이 생긴다.
+  var LOUD = store('pang_loud') === '1';
+  var HAS_SESSION = !!(typeof navigator !== 'undefined' && navigator.audioSession);
+
+  function silentWav() {
+    var n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), i;
+    function w(o, t) { for (var k = 0; k < t.length; k++) b[o + k] = t.charCodeAt(k); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true);
+    v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    var t = ''; for (i = 0; i < b.length; i++) t += String.fromCharCode(b[i]);
+    return 'data:audio/wav;base64,' + btoa(t);
+  }
+  function toPlayback() {
+    if (!LOUD || !HAS_SESSION || !doc) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      if (!silentEl) {
+        silentEl = doc.createElement('audio'); silentEl.setAttribute('playsinline', '');
+        silentEl.loop = true; silentEl.volume = 0.02; silentEl.src = silentWav();
+        doc.body.appendChild(silentEl);
+      }
+      if (silentEl.paused) { var p = silentEl.play(); if (p && p['catch']) p['catch'](function () {}); }
+    } catch (e) {}
+  }
+  function ac() {
+    if (muted) return AC;   // 음소거면 만들지도 깨우지도 않는다 — tone/noise 가 전부 여기로 들어온다
+    if (!AC) {
+      toPlayback();                                   // AudioContext 를 만들기 '전에' 세션 종류부터
+      try {
+        AC = new (root.AudioContext || root.webkitAudioContext)();
+        // 아이폰은 사용자가 누른 그 순간에 실제로 뭔가 내보내야 오디오가 깨어난다(1샘플 무음)
+        var buf = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource();
+        src.buffer = buf; src.connect(AC.destination); src.start(0);
+      } catch (e) {}
+      // 모든 소리는 master(Gain) → 압축기 → 스피커. 연쇄로 겹쳐도 찢어지지 않게.
+      try {
+        var m = AC.createGain(), cp = AC.createDynamicsCompressor(); m.gain.value = .9;
+        cp.threshold.value = -18; cp.knee.value = 12; cp.ratio.value = 4;
+        cp.attack.value = .003; cp.release.value = .25;
+        m.connect(cp); cp.connect(AC.destination); MASTER = m;
+      } catch (e) {}
+    }
+    if (AC && AC.state !== 'running' && doc && !doc.hidden) { toPlayback(); try { AC.resume(); } catch (e) {} }
+    else if (AC && doc && !doc.hidden && LOUD && (!silentEl || silentEl.paused)) toPlayback();
+    return AC;
+  }
+  // pause() 만으로는 크롬이 AudioFocusRequest 를 계속 쥔다 — src 를 떼고 load() 해야 플레이어가 파괴된다.
+  // silentEl.src='' 는 쓰면 안 된다 — 문서 URL 을 미디어로 로드하려 든다.
+  function dropSilent() {
+    if (!silentEl) return;
+    try { silentEl.pause(); silentEl.removeAttribute('src'); silentEl.load(); } catch (e) {}
+    try { silentEl.remove(); } catch (e) {}
+    silentEl = null;
+  }
+  // 음소거 때 AC.suspend() 는 하지 않는다 — bgmStop 의 0.22초 페이드가 끝나기 전에 시계가 멈춰
+  // 예약된 o.stop 이 영영 오지 않고, 음소거를 풀면 꺼졌어야 할 BGM 꼬리가 되살아난다.
+  function quietSession() {
+    dropSilent();
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {}
+  }
+
+  // 진동(안드로이드만) — **음소거와 따로** 끈다. 소리의 대안이라 서로 묶으면 '소리는 두고 진동만' 이 안 된다.
+  var VIBK = 'pang_vib', vibOn = store(VIBK) !== '0';
+  var CANVIB = !!(typeof navigator !== 'undefined' && navigator.vibrate);
+  // 손가락이 한 번 닿기 전에 vibrate 를 부르면 크롬이 콘솔에 경고를 쏟는다(던지지 않아 catch 로 못 막는다).
+  // 실제 플레이는 늘 터치가 먼저이니 동작은 같고, 자동 플레이·검사에서 콘솔만 깨끗해진다.
+  var touched = false;
+  function buzz(p) { if (!touched || !vibOn || !CANVIB) return; try { navigator.vibrate(p); } catch (e) {} }
+
+  function out(c) { return MASTER || c.destination; }
+  function tone(f0, f1, dur, type, vol, when) {
+    var c = ac(); if (!c || muted || c.state !== 'running') return;
+    var t = c.currentTime + (when || 0);
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; f0 *= JIT; f1 *= JIT;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .15, t + .015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out(c)); o.start(t); o.stop(t + dur + .05);
+  }
+  // 노이즈(1초 화이트노이즈를 한 번 만들어 두고 재사용) + bandpass — 톡·슈웅·촤르륵
+  function noise(freq, q, dur, vol, when) {
+    var c = ac(); if (!c || muted || c.state !== 'running') return;
+    var t = c.currentTime + (when || 0);
+    if (!NOISE) {
+      NOISE = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      var d = NOISE.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = NOISE; f.type = 'bandpass'; f.frequency.value = freq * JIT; f.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out(c)); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
+  }
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  // ── 효과음 ───────────────────────────────────────────────────
+  // 연쇄가 깊어질수록 음을 올린다. 5음계(도레미솔라)라 몇 단이 겹쳐 울려도 어긋나지 않는다 —
+  // 매치3 는 한 수에 소리가 대여섯 개씩 겹치므로 음계부터 안전한 것을 골랐다.
+  var PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  var snd = {
+    pick: function () { tone(880, 1180, .05, 'sine', .06); },                       // 타일 집기
+    swap: function () { tone(560, 720, .07, 'triangle', .05); },                    // 자리 바꾸기
+    nope: function () { tone(200, 150, .12, 'square', .045); buzz(16); },           // 안 되는 교환
+    // step: 연쇄 몇 단째인가 · n: 터진 칸 수
+    pop: function (step, n) {
+      var m = 72 + PENTA[Math.min(step || 0, PENTA.length - 1)], f = hz(m), big = Math.min(n || 3, 9);
+      tone(f, f * 1.5, .09 + big * .004, 'sine', .05 + big * .004);
+      noise(1700 + big * 60, 2, .05, .018);                                         // 톡 하는 질감
+      buzz(5 + Math.min(step || 0, 4) * 3);
+    },
+    born: function (kind) {                                                         // 특수가 태어난다
+      var base = kind >= 4 ? 520 : 660;                                             // 폭탄은 묵직하게
+      tone(base, base * 2.4, .17, 'triangle', .07);
+      tone(base * 1.5, base * 3, .13, 'sine', .045, .05);
+      buzz([8, 30, 12]);
+    },
+    fire: function (kind) {                                                         // 특수가 터진다
+      if (kind >= 4) {                                                              // 폭탄 — 둥
+        tone(150, 48, .34, 'sawtooth', .08); noise(420, .9, .3, .07); buzz([20, 40, 26]);
+      } else if (kind === 3) {                                                      // 십자 — 사방으로
+        tone(420, 1500, .2, 'sine', .055); tone(420, 150, .2, 'sine', .05, .02);
+        noise(1400, 1.4, .2, .042); buzz([14, 24, 14]);
+      } else {                                                                      // 줄 — 슈웅
+        tone(300, 1500, .18, 'sine', .055); noise(1200, 1.2, .16, .038); buzz(14);
+      }
+    },
+    // 간식이 카운터로 날아간다. 종류마다 음이 다르고, 연출과 같은 45ms 간격으로 흩어 놓는다.
+    got: function (mark, i) {
+      var f = hz(76 + (Math.max(mark, 1) - 1) * 2);
+      tone(f, f * 1.35, .1, 'triangle', .055, (i || 0) * .045);
+    },
+    // 한 종류를 다 모아 판에서 걷는다. got 보다 한 밀 위에서 짧게 상행하는 두 음 —
+    // win 의 네 음과 헷갈리면 판이 끝난 줄 알게 된다. 그보다 확실히 짧고 가벼야 한다.
+    sweep: function (n) {
+      var big = Math.min(n || 1, 6);
+      tone(880, 1320, .12, 'sine', .055);
+      tone(1320, 1760, .15, 'triangle', .04, .07);
+      noise(2600, 2.2, .1, .014 + big * .002);
+      buzz([10, 50, 18]);
+    },
+    shuffle: function () {                                                          // 보드 섞기
+      noise(900, .7, .45, .05); tone(300, 620, .4, 'sine', .03); buzz([10, 40, 10, 40, 10]);
+    },
+    low: function () {                                                              // 남은 수가 다섯
+      tone(520, 380, .16, 'triangle', .05); tone(380, 300, .2, 'triangle', .04, .14);
+      buzz([14, 60, 14]);
+    },
+    win: function () {                                                              // 깼다 — 끝에 야옹
+      tone(660, 990, .14, 'sine', .085); tone(880, 1320, .2, 'sine', .07, .12);
+      tone(700, 950, .12, 'sine', .07, .36); tone(950, 650, .2, 'sine', .065, .47);
+      buzz([16, 40, 16, 40, 30]);
+    },
+    lose: function () {
+      tone(400, 180, .4, 'triangle', .065); tone(300, 120, .5, 'sine', .045, .1);
+      buzz([30, 60, 30]);
+    }
+  };
+  // 소리마다 음높이를 ±4% 흔든다 — 같은 소리가 반복돼도 기계처럼 들리지 않게.
+  // 덤으로 '무엇이 몇 번 불렸는가' 를 적어 둔다 — 헤드리스 검사는 소리를 들을 수 없어서
+  // 호출 장부가 유일한 검증 수단이다. muted 여부와 상관없이 센다(의도는 기록된다).
+  var sndLog = {};
+  Object.keys(snd).forEach(function (k) {
+    var f = snd[k];
+    snd[k] = function () {
+      sndLog[k] = (sndLog[k] || 0) + 1;
+      JIT = 1 + (Math.random() * 2 - 1) * .04;
+      try { return f.apply(null, arguments); } finally { JIT = 1; }
+    };
+  });
+
+  // ── 배경음악 ─────────────────────────────────────────────────
+  // 효과음보다 한 자리 낮게 잡아 매치 소리를 잡아먹지 않게 했다.
+  var BGMK = 'pang_bgm';
+  var BGM = { on: store(BGMK) !== '0', scene: '', timer: null, sw: null, next: 0, step: 0, cyc: 0, bus: null, n: 0,
+    os: [],      // 예약해 둔 oscillator — 곡을 바꿀 때 꼬리까지 끊으려고 들고 있는다
+    pos: {} };   // 자리마다 어디까지 들었는지 — 판 고르기↔판을 오갈 때 늘 맨 앞으로 안 돌아가게
+  function tune(o) { o.mel = [].concat.apply([], o.secs); o.len = o.mel.length; return o; }
+  var TUNES = {
+    // 판 고르기 — 통통 튀는 5음계. 고양이가 종종걸음 치는 느낌.
+    home: tune({ step: .34, bstep: 4, type: 'triangle', vol: .026, btype: 'sine', bvol: .034,
+      secs: [ [72, 0, 76, 0, 74, 0, 72, 0, 69, 0, 72, 0, 0, 0, 0, 0],
+              [74, 0, 72, 0, 69, 0, 67, 0, 69, 0, 72, 0, 0, 0, 0, 0],
+              [76, 0, 79, 0, 76, 0, 74, 0, 72, 0, 69, 0, 0, 0, 0, 0],
+              [72, 0, 69, 0, 67, 0, 64, 0, 67, 0, 0, 0, 0, 0, 0, 0] ],
+      alt: [79, 0, 76, 0, 74, 0, 72, 0, 76, 0, 72, 0, 0, 0, 0, 0],
+      bass: [48, 55, 52, 55, 45, 52, 50, 52, 43, 50, 48, 50, 48, 55, 52, 0] }),
+    // 판 — 느리고 성글다. 수를 세는 게임이라 재촉하지 않는 것이 중요하다.
+    play: tune({ step: .5, bstep: 8, type: 'sine', vol: .021, btype: 'sine', bvol: .027,
+      secs: [ [67, 0, 0, 0, 72, 0, 0, 0, 69, 0, 0, 0, 0, 0, 0, 0],
+              [64, 0, 0, 0, 69, 0, 0, 0, 72, 0, 0, 0, 0, 0, 0, 0],
+              [74, 0, 0, 0, 72, 0, 0, 0, 69, 0, 0, 0, 67, 0, 0, 0],
+              [69, 0, 0, 0, 67, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0] ],
+      alt: [72, 0, 0, 0, 76, 0, 0, 0, 72, 0, 0, 0, 0, 0, 0, 0],
+      bass: [48, 0, 53, 0, 45, 0, 50, 0] }),
+    // 깬 판 — 짧은 팡파르. 결과 카드가 뜬 뒤에 들어오게 늦춘다.
+    win: tune({ step: .28, bstep: 4, type: 'triangle', vol: .024, btype: 'sine', bvol: .036, delay: 1.4,
+      secs: [ [72, 0, 76, 0, 79, 0, 0, 0, 84, 0, 79, 0, 76, 0, 0, 0],
+              [74, 0, 79, 0, 83, 0, 0, 0, 81, 0, 76, 0, 72, 0, 0, 0] ],
+      bass: [60, 55, 57, 52, 62, 55, 53, 55] })
+  };
+  // 한 바퀴(cyc)마다 끝 묶음을 alt 로 바꾼다 — 같은 열여섯 마디를 그대로 되풀이하지 않게
+  function bgmNote(T, i, cyc) {
+    var at = T.len - (T.alt ? T.alt.length : 0);
+    return (T.alt && cyc % 2 === 1 && i >= at) ? T.alt[i - at] : T.mel[i];
+  }
+  // BGM 전용 버스 → master → 압축기 → 스피커. 곡 전체를 이 버스 하나로 페이드한다
+  function bgmBus() {
+    if (!AC) return null;
+    if (!BGM.bus) { try { var g = AC.createGain(); g.gain.value = 0; g.connect(out(AC)); BGM.bus = g; } catch (e) { return null; } }
+    return BGM.bus;
+  }
+  function bgmFade(to, dur) {
+    var g = bgmBus(); if (!g) return;
+    try { var t = AC.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(to, t + dur); } catch (e) {}
+  }
+  function bgmTone(f, t, dur, type, vol) {
+    var g = bgmBus(); if (!g) return;
+    try {
+      var o = AC.createOscillator(), a = AC.createGain(); o.type = type; o.frequency.value = f;
+      a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(vol, t + .06);
+      a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(a).connect(g); o.start(t); o.stop(t + dur + .05); BGM.n++;
+      BGM.os.push(o); o.onended = function () { var k = BGM.os.indexOf(o); if (k >= 0) BGM.os.splice(k, 1); };
+    } catch (e) {}
+  }
+  // 180ms 마다 깨어나 0.6초 앞까지 예약한다 — 음 하나하나를 setTimeout 으로 치지 않는다
+  function bgmTick() {
+    var T = TUNES[BGM.scene];
+    if (!T || !AC || !BGM.on || muted || (doc && doc.hidden) || AC.state !== 'running') return;
+    if (BGM.next < AC.currentTime - .5) BGM.next = AC.currentTime + .05;   // 돌아온 뒤 밀린 박은 버린다
+    while (BGM.next < AC.currentTime + .6) {
+      var i = BGM.step % T.len, m = bgmNote(T, i, BGM.cyc);
+      if (m) {
+        var k = 1; while (k < 8 && !bgmNote(T, (i + k) % T.len, BGM.cyc)) k++;   // 뒤에 쉼이 이어지면 그만큼 길게 끈다
+        bgmTone(hz(m), BGM.next, T.step * k * .92, T.type, T.vol);
+      }
+      if (i % T.bstep === 0) {
+        var b = T.bass[(i / T.bstep) % T.bass.length];
+        if (b) bgmTone(hz(b), BGM.next, T.step * T.bstep * .8, T.btype, T.bvol);
+      }
+      BGM.next += T.step; BGM.step++; if (BGM.step % T.len === 0) BGM.cyc++;
+    }
+  }
+  function bgmStart() {
+    if (!BGM.on || muted || !BGM.scene || !AC || BGM.timer) return;
+    var T = TUNES[BGM.scene]; if (!T || !bgmBus()) return;
+    // 들었던 자리에서 이어 간다 — 판-고르기-판이 기본 흐름이라 되돌리면 앞 몇 마디만 계속 듣는다.
+    // 승리 곡은 짧고 시작이 중요해 늘 맨 앞부터.
+    var P = T.delay ? null : BGM.pos[BGM.scene];
+    BGM.next = AC.currentTime + (T.delay || 0) + .08;
+    BGM.step = P ? P.step : 0; BGM.cyc = P ? P.cyc : 0;
+    bgmFade(1, .5); BGM.timer = setInterval(bgmTick, 180); bgmTick();
+  }
+  // 멈출 때는 예약해 둔 음까지 끊는다 — 버스만 내리면 다음 bgmStart 가 페이드를 취소하고
+  // 버스를 0→1 로 올려서, 앞 곡의 긴 음이 새 곡과 겹쳐 울린다.
+  function bgmStop() {
+    if (BGM.timer) { clearInterval(BGM.timer); BGM.timer = null;
+      if (BGM.scene) BGM.pos[BGM.scene] = { step: BGM.step, cyc: BGM.cyc }; }
+    clearTimeout(BGM.sw); bgmFade(0, .22);
+    var t = AC ? AC.currentTime + .24 : 0;      // 페이드가 끝나는 자리 — 뚝 끊기지 않게 그 뒤에서
+    BGM.os.forEach(function (o) { try { o.stop(t); } catch (e) {} }); BGM.os = [];
+  }
+  function bgmScene(sc) {
+    if (sc === BGM.scene) { bgmStart(); return; }
+    var had = !!BGM.timer;
+    bgmStop(); BGM.scene = sc;                   // 멈추기를 먼저 — bgmStop 이 떠나는 곡의 자리를 적는다
+    BGM.sw = setTimeout(bgmStart, had ? 260 : 0);
+  }
+  // 브라우저는 사용자가 한 번 만지기 전에는 소리를 못 낸다 — 그 첫 터치에 배경음악도 깨운다
+  function bgmWake() { if (!BGM.on || muted) return; ac(); bgmStart(); }
+  // 검사·측정용 — 소리를 내지 않고 예약될 음을 미리 뽑아 본다
+  function bgmPlan(sc, n) {
+    var T = TUNES[sc]; if (!T) return null; var mel = [], bass = [], i, j;
+    for (i = 0; i < n; i++) {
+      j = i % T.len; mel.push(bgmNote(T, j, Math.floor(i / T.len)) || 0);
+      bass.push(j % T.bstep === 0 ? (T.bass[(j / T.bstep) % T.bass.length] || 0) : 0);
+    }
+    return { step: T.step, len: T.len, loop: +(T.step * T.len).toFixed(2),
+      period: +(T.step * T.len * (T.alt ? 2 : 1)).toFixed(2),
+      vol: T.vol, bvol: T.bvol, delay: T.delay || 0, mel: mel, bass: bass };
+  }
+
+  // ── 바깥세상 ─────────────────────────────────────────────────
+  function setSound(on) {
+    muted = !on; store('pang_mute', muted ? '1' : '0');
+    if (muted) { bgmStop(); quietSession(); } else { ac(); bgmWake(); }
+  }
+  function setBgm(on) {
+    BGM.on = on; store(BGMK, on ? '1' : '0');
+    if (on) { ac(); bgmWake(); } else bgmStop();
+  }
+  function setVib(on) { vibOn = on; store(VIBK, on ? '1' : '0'); if (on) buzz(12); }   // 설정은 버튼을 눌러 들어오므로 touched 는 이미 참이다
+
+  if (doc) {
+    // 보드는 pointerdown 으로 받는다 — 아이폰에서 그것만으로는 '사용자 동작' 으로 안 쳐준다.
+    // 손을 뗄 때·클릭 때도 깨운다. passive 라 기존 핸들러의 preventDefault 를 막지 않는다.
+    ['touchend', 'click'].forEach(function (t) {
+      doc.addEventListener(t, function () { touched = true; if (AC) ac(); bgmWake(); }, { capture: true, passive: true });
+    });
+    doc.addEventListener('visibilitychange', function () {
+      if (!AC) return;
+      try {
+        if (doc.hidden) {
+          bgmStop(); quietSession();
+          setTimeout(function () { try { if (doc.hidden && AC && AC.state === 'running') AC.suspend(); } catch (e) {} }, 300);
+        } else { if (!muted) toPlayback(); if (AC.state !== 'running') AC.resume(); bgmWake(); }
+      } catch (e) {}
+    });
+    // 아이폰 앱 전환은 visibilitychange 를 빠뜨리는 경로가 있다
+    root.addEventListener('pagehide', function () { try { bgmStop(); quietSession(); } catch (e) {} });
+  }
+
+  root.PangSound = {
+    snd: snd, buzz: buzz, bgmScene: bgmScene, bgmWake: bgmWake, bgmStop: bgmStop, bgmPlan: bgmPlan,
+    setSound: setSound, setBgm: setBgm, setVib: setVib,
+    isMuted: function () { return muted; },
+    isBgmOn: function () { return BGM.on; },
+    isVibOn: function () { return vibOn; },
+    canVib: CANVIB,
+    scene: function () { return BGM.scene; },
+    log: function (clear) { var o = {}, k; for (k in sndLog) o[k] = sndLog[k]; if (clear) sndLog = {}; return o; },
+    reset: function () { muted = false; BGM.on = true; vibOn = true; sndLog = {}; },
+    touch: function () { touched = true; }   // 검사용 — 손가락이 닿은 척한다
+  };
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+(function(){
+  'use strict';
+  var C = window.PangCore;
+  var STAGES = window.PangStages;
+  var MS = C.MS;
+
+  // 타일 그림 — 빌드가 base64 로 박는다
+  var TILE_IMG = {
+    white: 'data:image/png;base64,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',
+    cheese: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAABgFBMVEUAAAD4xXHxt2/vyKmtZSvlmlD2x4v71ZPopVj0uIn22K385bbrqmikWhb6uqn0qIvRiUqnXSPVlVSzeEeNSBC3dDeVUiTMmGzVpHKbVAy4hFL1/vn6+rL96rf548LtmXnSqoT96rn8/ObZt5H96LyQTiL76bTEe0nOimX96rf66qr89Ln+99j//NX+/9H8/6v5/I/Dejy6jGL23sHsnIP99+GpYR3boVz548P65MLesnjtsF69k2vDgT334sP//9z98Z302bX9873+6JvewJuCPACeYi744sPqxKSzbUD+6nP33Ijvzpb2r6D/9dn93Hr/9Nj/9df/+tbh6oj338X23cHT3PjT3KS7gD/88L0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACG885iAAAAgHRSTlMA//////////////3///////////////////8SLHb8//+rLP/R/1H//5EyUHROLBIS/////0n//6zQ/////3sSJCtwJP///5ES/xISEv+sEvXRkRJtSBIS/5EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL+UhMEAABGUSURBVHja7ZwJd9s4koBFEIZIioh4iCZFHdbhyPeZOHaSTiedPrZ7ZnbuY/f//5GtKoAkKMuSKKfz3r6XGrcnjknoY1WhqgAU02p9k2/yTb7J/wvxQP54ufPtY7j9v74gzngScx5/Z+9294U3yTnnt/bFl+Kx+5JLGcoeF6crLxgM/nx+/tTHeWlPSrp98mVwBh6oJ4lS+B7y78azFZfMFj9NJvZi1d1/mcOzSJ5HCedy/mXsBSRRG0REMCa3zwePlRCDEnqx9+g3F528z2XM8O4s5D37SwBlkgcCpd1mwMYnrWUlecBJ4i0p7tyO33Ce4dNYluXzMO58gfnV51xYJAKUBN703cN5zaStWykjxgL4zRLPHNUjPFAP3R6EcnL+XJ7RreRMWCJKfBy0zXgoY6/1H9PnZRjBr1gS8poCRllfq0ewIIZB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',
+    blue: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAABgFBMVEUAAACYp7eoqrdKVmbS2+KotMOMlafryK2GjaG4xdHNpqY6SFiEiphueIhZZHN6hZVCTFypsrry59Zka3fFy9LQ1NX98t1IUl1xdXnw07n5+e3u/P7p3MrY4eqjrsBCTmEoOk7PxLiVlZTJua7ao5z79OP98dv88+KspJvlq6Opm5X369j98tzwtar88t0GKkIZM0j98+H36dU+TWD89N5lboDhpZ2fsL6HgX713cT33sbT+PgKJDyDd3n79t8+UWGDe4X44cXM3PHm4cUAFjefsMC+naDBm57En6KAbXX88OB/gX/TwMBjXmPT6v/hzqTjz8L21bL87+D98eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADq9IinAAAAgHRSTlMA///////////////////////8////+////yoS////////////TdL/////0K7/kf//daj/d/////9TdhL//1v//38SNv///////5H/Ev8SEv8ko6MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPMyEkkAAA8qSURBVHja7ZsHd9u6DoAjMqKtkNrTtrzj2HHSzPZ23N799h7//788gNqyFMvuyjkv6L2N69jUJxAAQRA6OXmRF3mRF3mR/wMZOvMN8a6Gz4Xnwg9nnN++i1fPg+e1F1JqGNQynGeho+8dl1KmEpPO7IvnAHRjW5RpmqoY9N3VcwC6EpSqqqooOo2c5wDkUGqqKlFAQ+I5AN37HCwIFMQoJ8Fz8PnljCrIA0bt3zwDoIBwBGJMp9wZjp4B0AamDMWl7vo52HQOZPBF6vWjbz5lKRD5zzdfVK8vnLXNqclYH6ZssXacILj+RuvH6HXgxHN7s4hoJoYQW7L0nXWw+oKzNgyCqytHCtx99t5VPN+4/A4WeVqRKZ/d3fKIzJ2ri2Gmxf8+yK9fOcHFJ+YDw9WVEy/JQkQgf11sbN8JrlfXgUOEEXIrU4yu66Zp6rprZFTccoXtOKvhjePM0+9H7wQO4NwfPaX3a2e+CO8KJfzEZ3Dznh3N4K3po2EyxVY1Kb7nyZ8QspnpUvgOv7uLbJ9Et6UB+OyWC9sPLo7LAv0FDRMVGG4UZbefasVUtLqoav5CMfHTFmBlA6D+jER9oZg7rw/3ZmeBt8ndhZJdCO9ex/ukpq15BQasrOpbBUXNBN9mulQNqDEfgCimO+MhvxX+gTF0FMxDGC1ianbNVBRwJbuMQpRGkVQq8rPSt3E0lYFbhtwGTzzAFYM54BiKvKpdvhDcbgpjEwX+oCgtYuMNMFZ5jyAUJCqQGawPiA3BHDyIgZ1WafDOJc0ESSYSBv88Iar6+/pbRNW8BRDZwQH2DEpVPDnpO/eH00QmE/nDnjyponZMTeE0dEYHLU+gHvLWruEgISLYNlJJqKOIFNWkfHHRWUGwjYCZLrNIHptkogIMaAeIjtSRooCNxp1zQM6ZVoIhKiTwLFVH4i4T+beNRBOiKHuJGNVZ9UMQFJYdY3YgphST5EJMCuOhRnC2MheGF7YtFdVFIaB0s4o45SLovI1wK0Au8iiJerQMRtLAi8mEkP0awpD6aFTeMOisW3RcxRY1tUlufiwJtzh5muZhLKhKNyDcBDxSViH8GN93MiGP04Va42FZDMI1owY06QYERLREBECzeac5u7CtKVPLPP0SD4pd0xHpYtYJ0dQsaaxjbJRAWfCHmTaY5LGLVb0JqIOwfllHTHTdWD6QHEjFaIE8BO2nUFCNqGsYgswbid4mrwFo0yk03kggRCK5fgguQGhAOxYkY5HSmUgYqY4SoE473Wssr6AoaD+CpQ4vE6BdH5PLh3IAkZw10BXMH99087JliG7FZDImkvRBaghlx35UdScj2E9ksr4Q4GX2dYeFbBhAhU5XkuTQTHkwStdStaN4Mu/X+/2+Tu/mHTLZH38MHGpQHXFcxjKHV3GFVxtlctjaKqSvURcu8Dtn1WXnc792qSHz+JRHpvPZqrpr0Qeu9WA94k26Cem2dHwfkEeqmyLDSSIiaVaPTIyUAyetz3ATBwlR0C2tHsYwZYmb5UBpvrGDYx+RC8HIwgT/D737jgmRs5giUSkxtlsUdKgB5TrCWeteIr2PYc/B8kvh5qLRfI7ST6ojCgXA665AF1hhKTIikuTPu0THZq+KDHIzr+u2YxRTzKmLFK3IXCv6IUcDJSpyu05ZsOAWK/HsANnyv8nROJJIn3K725wNwYIiVbPLQLZaDosYfWTqejRPoiLeTUUPi9BSqgpS7KoN2eQTpitXEaxlQScFhdTQtOoWEdYNu+zqclevfBJPZysKtlAIr20TJRBJdGN/snIKR+NdzrMcSMpUTa0BJXtEwLLfSpjPAdSnU7rucPoV4unXTsmCpPP0ySQVFd16e3NGJ6I/1RRU2eArnxEICw77jvxW/ozqNZP+QoLFf0rj0f6TC2V3xr4MD55o7fN8mDGjZcY+P1Ef8us9J0grD/JoyMa+EhB6fjx8unZmceXrKCjJHB+5/WSiH0Dl5SvNmMyuIVqLh6cSD+er+ViqIuiHcPYc6LKvpaDUiO7mTywfV1uL2l8TCPfTi+Bpp9dU8hWBYM6eyvVh/2M+qSAG52Im63xFYepPfRyBYPfR3uWzghOXJ0wIowa3QKBG0wHHNCz8OBwJ6awdSKfhvDUSBTa3lFYeHVESgYOwfUgLgA+T87aQc7MFSDAx5eS6Pbu3agXqkhhWfq6KRC3XyNUDugml4Bcs7jZPqYBI9MSKH+BC1gJErVQ3HM9a4WJPEulwthJaYfJpeEEtt1lDfcjS2q06gMJNC5Auzyoty4XDXmlJsGdonzUBPPBhbuimbiSHxVwnTUACU5AWoF9HDpTOmnmEHNTSsyK8xDPaDzYkQpQQMzdRLmsGcunMaT0FslqAJq4cUpBCYWAbrZPmIq+V/5boSBTuqghtCAtpDXWrX2EdG13DmYLYBcI9h9RP+Xcu+j9tAeJTpC1WREkUuo21K0ys4/ta2ji8CQJsPcBkaOeQVJ7XwYiWXsnwEWiWfxQO7os0k8Hlp25lDHAJS+xsn3DKsPa5xIs/vC70FPj2QrjFobyrZ+E1P7H72a2Nh36dAan+KYqnZgdPaPGkfE8sSr+fDgL/QxXNSFsBwAuNSJB57v5wlg7RF5oF0FLz/glWjEDOQGo3aHCeWrV3momX/N5Ab93Z1ZUkKfHKDgOEivQI1AG+mx0xbha2F4PWfJ6U8gAelpgpK9HkRCUdmXUeIEp/tajN+VllDFAv3DAui0Im+h60+cS+vc2b/C5kz8/7kzgFkvsvJmpjpcPVLRN4xqdQ4Nc8+Hm6k443DUGYYNLHMFKDl3nB6vXNRRAE1UXtbyfg9rrST626pp6zhllLzWdMXFxyLZeM81lr4ynpGXIBUBG4/a3fUvwcrmE6EahMBEOcn726PD9vVJEq54m7ZPuH7Tb66J36p77axHP56uz8/PKyfFdYioU45ILbtwTGf6xhLVNYBQh5zl+9+u78EqCS0UqX05BnfDqNlmeXZ8ufb9HbfL9WDEx4KkNIu8YpwwwtnDm/NSvo+zV0QLBcQ9lociAJVVORmprzmM1++OPZn/48Y2P5b99Ta0ByiO9giJKWmYxCsLhaxtVvbTk+dDQIOPfTkwjBstGA57vk7kpAqlY4F4GOKtjQFW9kG5cCSCoom3Ym/R2aisDNIGK2r/Zw/Jv2LWEHUgZ0DlZ0flkzIrXs7adaNDW08hupknIbOodRLnOrVvKgaLjUstfDYVOL6L3ji5RFyF4b0uIipeCcyVi9VcbZ6+SFqqTtPGeNQ+DxAswEXlD3nIvdLPb6ai4s2RGFlsYqbtbE4yORRjIIkhkQzF+qKo0o7ZGDyS0H/IWtRDxaOrXN2cqZR9DeRRZQwpfhqpGowoMBKPpdcvHxqU71lMe+M7N5JLuxrOCB++7LU+FoHkEqt3TKtbTXsZCYa/8jdUWuImVnKUt5PKkfcC+u+2OcIzyTExipT32jMG6tcYTcxfAyeHi/Rlvhkb8q6SecRXMnWJ2sIe/qy0+y5oVRvullBuS7j67taQSyI4VCIq95qs6N3Lz85rU1UVAahaAeMxrdBL7gH0vx8WFjo12NZCuTzvqFjpRdHkXLrzj2wACgjZK76lgzHrG7kRve+LSkol2kxICEJIKJwerH6OTa8TfljqubrKfUh9QkCVh9tps+KHUHG5/K1hkFXsBLHdsOys7nqztEWUkYBEwVotcymanRzUXjfnENGwa9nwCxWkqTZYcVj0cnTx1d/hhXwoFXDFCtLvblBQTs8fYU8y/md9KKSnbUkG90Fn+3cYYlE9ZPmtT3H3c4sOPR+4mGGolqIXEPkNpUfO0nwuBS7t6nd1YepOgi+UIjknp6iKjNPMkFDHo7339ktobg6LKCiH1OoGREHBoGh7Y4o8PJ/Y+ObDmTM91EdDwQyyS5U1g4Q39/a8NIrvnYLtJPg2mNifhHAmUs2ZiU3nY5wIPgtIbomJpR9uUy02FeRt7WJiu7SYjRYt3twZSRIzIiVkPCv7RxZ56xVpuuJMLhoFBeczs/H7dyXEu2VrEEqZ9u1gw6neKzCdppF6bxqQZ959NH3HQKVhMX6msHtJ2vYncKS0gWMOSyXO6A17XxPqTxWMt2pzRvtWGZumG+woOebLqOsZve7Ocho28YsrkJzwGNPNd4ynpw2o20RoDaLUUSzMqof9ijX3+Jocgz1QsNFV42IRDyafS0bWuoFVbu4Cv0o2Nbf3xx8EML0YxODdGvr7N4gk9wXVdlU1qSOxaK8T3ZyWfIx/IqzTOZXYN9zkR8xJNozgYLT7q07PJeVDZSmkiUN/57xTMMSZuakT0cMKmt8rLsYW2co56AceSTC7gfYtXtetLR/CjUNlkkPKSMI0995VMYobc+6ImFLEDGg0FvYcmWuqZVH8Zu7CvCNh6sD5GGAh7Uci1r0RsMnJPRoQ/kxD2UwTJCIMEaS61iQvLmPbvUHy+aSq5QXIBKh+Uu5cC9+DD1vB/0UvkXTBoYdqOKXDV9mMJWy1kqWJDe1jngzrOBB+87P6kHn+sVEsmtWsMdg11LjsnOtoI2ASXr6Q+lkbt7/Mmg9LUt5zpmnFUYMB9IiEnWDFuSCZoQVvtE/rBMdvIDt7AtDT3oqqBRWUG9OZyf4G5WjqundUVqEoJPDqSLVMmtcccugVhSxX5rRmmNXECn4GzeO0ZFFQ31tjMw32x3LWs0RNWhsOXSdoGm1Td60i9CsXsd13molfF35ZEH3YEeykA9WJUMIQM/VHx1JQlvqH+opcgDHygqP07lC3wdIqnODDcNhGkiBIVwy60o6JfOsWg4cipEEU0jdh8v05fngNipvezNl8vNZruA6Xj3TojFdrtZLpfzJUQvKADJvekbKvJsIazwOCfDA8z6n4OajjCpgYVt6srhcbnmmYEO4A8Eu9I3NvK0CC1P6BbWd3QsjP9Q5hn8+9BQ/aHiaklm8wYijJnWmULRa5XBVp5tvoGnKSGx0hNr25Y/8HDUU5NxwbQUIS61ufC/b3pPyZlb/jikh4tlQROfHP9srpMzzTd4PiMr5FYYbXv7hAgXLF4eHOPBSonmU+VDAbVcnoENg+H2ughYPNkQMPIC5uFzPNotB/gQDwa94wXW9/df4jHlX5x4cBjYYBA7H77Qw9rYHY8xajVEk4THp2Okk5JfPZE4jp0rqZERVqBH3/oJ/Bd5kRd5kRf5rPI/D4NRebRthg4AAAAASUVORK5CYII=',
+    choco: 'data:image/png;base64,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',
+    tux: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAABgFBMVEUAAABOSE/9/PdaUlksJy/syK0CAQfYx8hnVlpwZ2xDPETSl47m2NGsd3M5NDuOaGivqKnt6OZ6c3eJd3ePh4jv5NQjHCZoXGK5s7Hx1LnJuLGblZOnmJXb1dDEhHsbFyPRxbj+8tz4+e3JioPu/f0+OEGypJmwh4P+8dv89OPgzc7+8ty5gXuQhHv269r36NTto5mHfIH+9N6UWFdFODqmnaHJp5oZExyjaWhgSk3AfnbEqKj+8t398uFtYVzjnJPNvsH06ddeWmD27d1JQD327OEkGR7yqaH89d/x59blwK333MGPYF6LX2H02rP338Xu1sDo3I9/eoDz7OLy7+jT+/H98OEQCiD98eB8MzWST1GgXVzTzrLTwMDF3LJALzTT3Pjvzpb04bcsIB/24L3LsJ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACpOazRAAAAgHRSTlMA///////////////////////////8///////////////5Kf8S////0k7/p///q9H//3X///////////+Rc////3P/kf93//9bWxJO//8qbS0S/1s2EpH/o////xISEv8SEjb/SP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJ6hvaMAABHISURBVHja7VzneuM4ljVEGgyiaIpZFClKsq1gy6mcXa44FTr3pJ3Zmc3p/V9h7wXApGCJsvvHflv3666yJRI4ODci1c7ON/km3+Sb/F+Q6e+MfuL94/F2bx9PPCMxzl69HJ6J4RDflLrGYIuXDxpG960pE9c7fik8g5BSWfZ9Sh1jRaOPg8HgYPnLhkNp6ssypf0XQjTpAxyZ6PAHNa0/Lel3OOjHcehNlnz12brCt00TRiS/DKJXBjRGNE0LiOnL1DYmC3i8E4oSLmh04mkUgEjaR0JMOaXe8AUAndoU8EgSkYKAAEmf+vPK+WwjCfBVOJknjsA3km0HBESX6cnvXoCgiMomw0MkSZNM2adho9pvSOVDTdJl/8vnsjEDHprKsubA2xKB9wFyf/BsQB4ByiVyf2UySIyk+HT+CdAoMtAvcXcw6AI9xLZxNCbREJFPvOfieQPD1wOijse6XCDqljga9lGlmoSAomkOZ2cQUzklXF2yPm7C34fwxOTZBIERENJs7o+JjJbAqT8pOBq41NQEoGSyk3F0BoaVSrbGjAfwNJv3AMyXvINn4TlGgiSyB4BmLZkjIoyj3IO9t7KuoVpg/N5j5kbfn4B7SZrGH2/N9ptNBz2N9ifPtyByH8MAZzPHLyFyM4fxIAprAbBo+lojDwTAjx/YHI/v9HrQQBN/ptqzHO1NPyOo2ey1ZpepWSAa8ZaHBhAXoBuBsQsfGp4BP7LAY/rq+IEB2tMZRc+JRccuGCzRsbXm/sNsfJVRhIh4HBwmqayLMNN/ZPZ8gPYsa+Be7Mn7ca+3jy2M2UPd53g+BGlTEASIevstWVCUB5WDYXLLAUE8N4SZj0p4TLm1zzXWbGqoP/MZ4RpNGtqcCUAgKvp+hsg0sKIAlR3ynq84oOM+tx+J86YCHgForKPlP8OsB1IKgNSmkN7+/jj3NIjMqexNp8ee6ZvcVojxeHw8HSZymgr/AkauQGFcY5lZO1sD+s6gqKK9m0xlvRJFzIfdhhGN5Fzs7igyIJ/6LFCyZ9I9BCQYunmLb20fradMYyyoCRsqU8QQoRSA/kr5B4cZHiBo1isxNNOZ7W9bO56eMBNqNksM7aupXgAqxKz8IgUkIwiHkQOKmc7cbf3Mk1Fjao5n7OzttXKKoISEr8FYNDsTkUF8P4ugYEEtZ88ZZ4CaKr53dbalj2FUJMTJTHp2f5umvn7FvRwTuG3/sYBSEszuHJBOkLH7TOs3PDYm0+18rFs2oV6vBfgOUTPYmySIwf4DCNQYqonE5GOgCRs6lFlIOPSdjKKWiUY0erMVoLO3acmEANAXU/RCPjIiWMJ4SkxOlI6xUUQiE43I/rwNnmHFhADPjPiio03AlES+avUeBCIdlOh/2srxp33mYyJvPECyJ9yepSBTD/tzPR75vjV7eOBaU3mCne7UL4uORwxQS6SNsYpzIW4uuZBNaDqEecfeuMUpessi0WiwRZl25jBA3Kb3W/8G0QWNtSrI0XpIwMlVa4aIbhwWiU4aWzDkcQ1xQHt8aqYSaR7RZqYEM7o91NnNmP0ibZHxhzyRsWKxuUdhsodlobQomxk26GlP1ERImDetzdBxxMIiczKVmgELLdIy2ZQk2hLJA9PZpDZFA27TCGhMdS0rJ9QlZrShmERUIGBEVv10NjjJvX6M6mJFWWA7Dsy0toU05tmMbFPHDk+1FEsfyGRjjeOBdIFwbJgaq9sjYoB8+7R+nCbg5wjI4XigX/vCYWJLKpPaeCBTxxxQ/SINZzcM0AnLlNivdsEAIUOASCoA1UF0wWbWslwfEJuRSZjUgR+Ox+EM2RzNVgzlgdKoC+gRvJ4wQJm7244QDTUWIJ5tIfFsVjMMWQgor2wAkwAEPqYK2RoQrpMMaiaPCUw+dd0W/sVqDk6PmuMpzJrUQyQDQ2FjOqwVGwfuX9linJY3I2lYH0qLeEh9giAyNt58VwfQwcBJ+epXhkWQoaqLBNW2alyqaAyHtXQ2UFOYnvPVSqzmnWAeTcFQfYHpa02/f2NRX7KFAUl2Doj/9yx6hJtZ0+/rAErM1BQJlXu8tkJdZCtAEKthqeSXP2yuMFjvFh6PvQZZilcXPJ5sJ+D4zveb45lGbGFVeHwlj87pa1tAqLRo89jowTJMXgHNV2WqVGQNsrXAYg45q1Ob5RZNVtSJz8PDKBoNNq08Cov+7QDhFGLDUv94jqB5RKx2fC4ctqwfb0TRP+D8p5wz5hGJAml9l3liXkWRv9GyPuwf5jtKyzC5YRha2no4tgXP2Wui4/EmBElgQfbyHmHEAfQDYq/D41oo1087mrRBAvkO1xhseyUFAtA6jjSLPWetybEbbA4NHCqXXWzJ0FlPF2tqZwbI+uMTBOkQrrXBcIMZNLGfAsQQWfEGDFnXTyoWl/uosW5FdgI+n+0KLDOhrBzR1rvYgl8sy2jxOp15ajUo/raCG3prl818UgmKv6HwxbTB2pXXbQjaREFLEB2um+X/u0e20phtJYpb+y30M//pnD9NWCFUm5+w3Wi01wfLRUTmmp0PnB4G9QFZgAcQWVsBerIIObWxMqtpDbqdNJi03cO6KoP0oQ6eXujU1+ToJUmy2xASmvWNSPaN4ZNLHk+aEN/pmeNBSjJAbWm+5EnzjaHlgNbs5ONucrCaIBO8SVGU0JXMw2UENRquXurNhEoFnu5qxHwS0GgloH9uaLfySoJMErYzJhTbL6KtUgBSCqCpnX8O1m4+YUT2asc/hV3xVYBMt90oyXuS9S2VPk9yZUlK+em2a64EJK/OHpjp9RU+5luNqiTSofCx8qc219mh1p573PJXAvKTVVb9ioVFoi/jZx4PjFrT502o0Yhljmfh6YZlLgf0VGjEkx5kOUFuhuK9FSpi9Ik8b0JgRJyILDAplqV4Swy+CiicPLUhtdTHZI6hbYMXw2GJbjtXg04qymlL0G0a8Z+7Jj4tu0nVvqqAnsqvH8Drl09vuAqUzFlMHnraH6Hoc6uaceVMYYkkZ+7JEdkrjIg6jVU7ZC5NyVITYr0mZrFjz13Lkuc0BqDhoxB/MPRSQwyRuwTPIewqU63xZt6sD3Y+nBmG4QaaPZc5xHIHZvNyPJCZKSdUV+fcqQ1oWfd22YjR6YwAG5qf7AWw6WUbhuedvnlT7FUbfSvuuq4bW1yuu45wNg5HU11Ae6/elxBhrwqVF7zPPWSAlJKbq+q9oyiOyhCp2aa/270W3Vmu241HYd/LjLvjIph4ZLm2jd+JpySGR9tjcqle/lQeoA6DbtuH5ny8Qd+z22BAJTiquvcz/A8S4Ho7MtYVI4+7QEQ3tEaMkH5GUNQ3jLPv/wxnOqmJe+0BwLfCLjYGrcDqdKvlwDGLPY03xxFJkNLk7mLAAfeWXKmk8gDbaIEgJC2AQamIxbVVdnqEUrXxl1PPM/pRFrIPHo/BqP515zPbItNZYgROJcL4aWWCkEqI8MFAENQGAzTaS1I+x+OUmwCSsKIwhYDbv2Vu/2qyMGn8i4u7moV3SEgQtjOb5e1VzNLnLuaNf7r8++Xl3qi9UBWxJhieWWs23wT4GAgcdBh8mPcxkVtHHFAGKcOz//UdHklipGvqYuERX8IxHtjav7zhv3fNkgFprIle83z/oXfeRESBYBmjoomB8WTy30sL/OEAz+HqC4B65+dw2uvrVxwhAMo1YtpCSfE/vft6fv61eflamJFm5gQF2MRstn9+vt97d77Px6SWAGFB9N0vS3P9wSTBnXE8yM32gTKNNc+BoHMcHTaXE27mdYe3d7l//q51Ocs+MDJECIgpDMfUPD9nLYBZS+xIDx60Ycl11bLV1MDjvYEtPD++B0B3oLHmA7L9UAWklyoMY3x5d3cZt+crgRLJMKZ373pZC10e7VyABce+k1WAhgNTuhARAsICUPtz5mQPvQdukpnKcn1xeX13F1VrE1NQpCFFMzw62OvlQ9LycHcN80tvRfnxwQi73RgilP2RXKEdMa/PXZYHkoyguQDUbo3nPnB5auVGVGkC/R68HnZQ7S4OPw6ND68O5veGDv5kjNwLoAVjUGHVFUQ5Hp2EvNuovQjIeC0KaaxEiFpF5BTRFWshOMNmY6weGaePBwfVmxsjYDHqU+rrh2U/Y5kjg8Px6KaocBrG3+IsybdahvixdSlKMs8B5BJvooiLJTzYi3lLw36MkCobDR8iSGZ9bwqrQ2D4BSK1SGa8LRVzRpjr5XLviCOD3sYcUX+vlX+tuOV0yCQQCVHnAotoX7yGh5DC04KjYd/p9j046nsaZ5FIL6XGIMDNYF496Fo3Kdny5V1ktI3XrbvX8V2L//hTuUJSHEazxjFhbi3xw8sze3AwnZz2u86odC/E6PN7MiwSVQBlFQivHKSLMKmW7peXP99BVxFztLvWHfuxLH1IomUhFTy4KcTKoFen/XKtP3yV3eN568uBpJugtaJ0FO3ogRsa87ldiVt3rSb72BiNW+PXC0+0kxCqq3uxq1XGA/ER9oSyFP9q6W4VXMWQpesLnJyZGVU6nHDQHDdW2u3GdtJOLDdPghn/AbSp+UuuyywsevrWeyuOL1w4heLYrDJSlLbXeJ54ihVGIQbDLgQXJ46tKHpt0fTTuu0OuOiSEkVIpCiJ8Vwoc2S1E2g3wtaP8F5VOFl/vpPSmOM5SqDqar8ongZUhtlwjyw/3eB0HK4RmVH2UlEIvhA/Ro5HUYi/yV0hvNKTqvlLRzBFeTFIWOkWeEBhJxsc9R4ew/4UdUsvvhSkdtszjkSb798fxfT2dpPjDdPpAKIj7SplRC+gOIRTGuXRNfU3PAsP98JgcZhaVUCMpTZKXRz8FYST8wPyGq48jja+IXgGKY1eKxWSlFgz2RUA4oQbgoKVP8Je+WiHilFu7si69Wm3xnWKCczQ0rjchqXTW6yBYX2FUsnaBI8FaPzsFWJV8KSVG2GbcARTNOoWcGBiV76sQCVlHRwFrycW8yG455pDOupi42f1TqGd4kuSiEfX1a1ydiEzXEMPxfXsbHefv+ZGaESGcoFO4z3WvL97ComGmixmOyU8YoUNtGC1V9g4fmbh/IWjEe/AX7oDgIyQUEypj3VP5/550pdgJIGlxHq+mkOCLtvbdaUUETHnmxd0yZD6aeC4sEyhSiS/3gS1r/LeATgSBOgtrlAde2BIsBkjFdWalZVnCZaWibFCFJLSOGHwPNhIuxKQoJkLHfA4ddXF5VdoOVLxIq8AdOiWq0W4P+2uAuTCveiyfdtXYiMBxkfJjdHp/FoTzMHOj51dkM7uWGY1LZuKVe1FgzIlAZISA6LU0VERsZLEpNWlULaTBmsdeNzjZJdJpyaizq4QqFk4Q/r82hRQBBubR8rRkVIVsCA6HxWUAAHh5eS8ZW8rPLu77MSnXiydF8OmlRRcSNKldMH1QjHHGBUt1zif6xVv7UaU3wWqFO8KWpMJN8sVpCgPeEfsfzAhE+2+uv3iHOJelFxqefeHjY8ud8qvOWxm5LJK1hM7LYoEXcCSvsOWUsMw4hLiTN219TSFFVERzNsSe9OICM55nHLLm1NklF+LMB9JlpKgTduWUJfSAOr4DTz27w0w8fnvcCs/8hSTF+NdjVVminKBT0Tllr2tbGi3g5dEVUwiiQd7Oiy6JNTyJNi8lG/pgny5gm9UI5JxBO3kv2JRRWPCGJXxdLa0ambXqRoyex1Rnt7oNcQabbffj25G8cmJOPp9Mo5vov6uoabUiUxWcUS81DtSnNuyiyGe/6h1OLeitfgLvaW435q48ntsP4Z4eyv3RcsVwU/6V/Kt6V+zkkzWwNQj16fp7aiznb64/FCGBBE7vfUlxzV1C0zXxvXuq4o9VCUyU7xlCrNBi8gXmoTGpUZb2XM5WnulEY1UcYWUWTH86TyBBxBp8JBfvEGluKSsZ/yzBF4nBxWN334SbiWTk6iz+7TAxS3hdPKntyf/k4PpnO48U34sQKEJg9xEuxsJe/qmeLrT8f6zvFD/HPnFMzq720unY5z9sPPy8vszwNXp1AHSMbyz378MKctX+w/g9gMWez8CNqOzXHCD8OzXfwEY0+mULxz+VoC+yTf5Jt/k/4H8L1H3zC6HyEWdAAAAAElFTkSuQmCC',
+    black: 'data:image/png;base64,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'
+  };
+  var TILE_ID = ['white','cheese','blue','choco','tux','black'];
+
+  // ── 말 ────────────────────────────────────────────────────────
+  var L = {
+    ko:{ stage:'판', movesLeft:'남은 수', moves:'둔 수', chain:'최고 연쇄', spec:'특수',
+         next:'다음 판', again:'다시 하기', pick:'판 고르기',
+         shuffling:'섞는 중', shufSub:'수는 쓰지 않아요',
+         allDown:'간식은 다 내려왔어요',
+         clear:'깼어요!', fail:'아쉬워요', close:'아깝다, 하나만 더였는데!',
+         cleanMoves:'{n}수 만에 깼어요', bestMoves:'최소 {n}수',
+         desc:'고양이 셋을 맞춰 터뜨리고<br>판마다 정해진 간식을 전부 모으세요.',
+         sfx:'효과음', bgm:'배경음악', vib:'진동', on:'켬', off:'끔',
+         progress:'{all}판 중 {done}판 깼어요',
+         rank:'\uD83C\uDFC6 랭킹', rankHow:'깬 판 수로 겨뤄요 · 만점 {n}판',
+         nickLab:'내 이름', save:'저장', defNick:'집사', nth:'{n}위', stagesN:'{n}판',
+         rankMine:'내 기록 {n}판 · 이름 {name}', rankNone:'아직 깬 판이 없어요 · 이름 {name}',
+         rankWait:'불러오는 중…', rankTick:'15초마다 새로 고쳐요',
+         rankEmpty:'아직 아무도 없어요. 첫 번째 집사가 되어 보세요!',
+         rankLocal:'랭킹은 인터넷이 연결된 정식 사이트에서 볼 수 있어요',
+         rankSoon:'랭킹을 준비하고 있어요. 곧 열려요!',
+         rankNoNet:'랭킹 서버에 닿지 못했어요 — 잠시 뒤 다시 열어 보세요',
+         rankFail:'랭킹을 불러오지 못했어요 ({e})',
+         rankRej:'등록이 안 됐어요 — {e}', rankRejNick:' 이름을 바꿔 저장해 주세요',
+         needNick:'이름을 적어 주세요', saved:'저장했어요',
+         foot:'애니팡·위메이드플레이와 무관한 개인 제작 게임', hub:'← 아케이드',
+         capMoves:'{n}수', cells:'{n}칸',
+         introTitle:'{n}판', introGo:'시작', introMovesLab:'쓸 수 있는 수', needMark:'{mark} {n}개',
+         marks:['츄르','생선뼈','우유','털실공'],
+         gotOf:'{mark} {goal}개 중 {got}개', allGot:'{mark} 다 모음',
+         demo:'30판이에요. 100판까지 늘릴 예정입니다.' },
+    en:{ stage:'Stage', movesLeft:'Moves left', moves:'Moves used', chain:'Best chain', spec:'Specials',
+         next:'Next stage', again:'Retry', pick:'Pick a stage',
+         shuffling:'Shuffling', shufSub:'This costs no move',
+         allDown:'No more treats will drop',
+         clear:'Cleared!', fail:'So close', close:'Just one more!',
+         cleanMoves:'Cleared in {n} moves', bestMoves:'Best {n} moves',
+         desc:'Match three cats and collect<br>every treat the stage asks for.',
+         sfx:'Sound', bgm:'Music', vib:'Vibrate', on:'on', off:'off',
+         progress:'{done} of {all} stages cleared',
+         rank:'\uD83C\uDFC6 Ranking', rankHow:'Ranked by stages cleared \u00b7 max {n}',
+         nickLab:'Your name', save:'Save', defNick:'Cat', nth:'#{n}', stagesN:'{n}',
+         rankMine:'You: {n} stages \u00b7 {name}', rankNone:'No stages cleared yet \u00b7 {name}',
+         rankWait:'Loading\u2026', rankTick:'Refreshes every 15 seconds',
+         rankEmpty:'Nobody here yet. Be the first!',
+         rankLocal:'The ranking is only available on the live site, with an internet connection',
+         rankSoon:'The ranking is being set up. Coming soon!',
+         rankNoNet:'Could not reach the ranking server \u2014 try again in a moment',
+         rankFail:'Could not load the ranking ({e})',
+         rankRej:'Not submitted \u2014 {e}', rankRejNick:' Please change your name and save.',
+         needNick:'Please enter a name', saved:'Saved',
+         foot:'A personal fan project, not affiliated with Anipang or Wemade Play', hub:'\u2190 Arcade',
+         capMoves:'{n} moves', cells:'{n} cells',
+         introTitle:'Stage {n}', introGo:'Start', introMovesLab:'Moves you get', needMark:'{mark} \u00d7{n}',
+         marks:['Churu','Fish bone','Milk','Yarn ball'],
+         gotOf:'{mark} {got} of {goal}', allGot:'{mark} complete',
+         demo:'30 stages. 100 to come.' }
+  };
+  var lang = (function(){
+    try{ var v = localStorage.getItem('jelly_lang'); if(v && L[v]) return v; }catch(e){}
+    return (navigator.language||'').slice(0,2) === 'ko' ? 'ko' : 'en';
+  })();
+  function t(k, vars){
+    var s = (L[lang] && L[lang][k]) || L.ko[k] || k;
+    if(vars) for(var n in vars) s = s.split('{'+n+'}').join(vars[n]);
+    return s;
+  }
+
+  // ── 소리 ──────────────────────────────────────────────────────
+  // sound.js 가 없는 환경(조각 검사)에서도 화면은 돌아야 하므로 빈 껍데기를 깐다.
+  var SND = window.PangSound || { snd:{}, bgmScene:function(){}, setSound:function(){},
+    setBgm:function(){}, setVib:function(){}, isMuted:function(){return true;},
+    isBgmOn:function(){return false;}, isVibOn:function(){return false;}, canVib:false };
+  var sfx = new Proxy({}, { get:function(_,k){ return SND.snd[k] || function(){}; } });
+
+  // ── 저장 ──────────────────────────────────────────────────────
+  function store(k, v){
+    try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){}
+    return null;
+  }
+  // ★ 세대 번호를 처음부터 붙인다. 난이도표를 다시 뽑을 예정이라 3호보다 위험이 크다.
+  // 옛 타임어택 최고점(pang_best)은 지우지 않고 그대로 둔다.
+  var PROG = (function(){
+    try{ var v = JSON.parse(store('pang_prog_v1') || '{}'); return (v && typeof v === 'object') ? v : {}; }
+    catch(e){ return {}; }
+  })();
+  if(!PROG.c) PROG.c = [];      // 깬 판 번호
+  if(!PROG.m) PROG.m = {};      // 판별 최소 수
+  function saveProg(){ store('pang_prog_v1', JSON.stringify(PROG)); }
+  // ★ 난이도표를 다시 뽑으면 moveCap 이 깎일 수 있다(12-17 에 일곱 판이 그랬다).
+  // 그때 옛 기록이 지금 상한보다 커진 채 남으면, 판 목록이 '16수짜리 판 · ✔ 17' 을 띄운다 —
+  // 지금 규칙으로는 낼 수 없는 수다. 세대를 올리면 진도가 통째로 날아가니, 수만 지우고
+  // 깬 사실은 남긴다. 다음에 그 판을 깨면 새 기록이 들어온다.
+  (function(){
+    var changed = false, i, st;
+    for(i=0;i<STAGES.length;i++){
+      st = STAGES[i];
+      if(PROG.m[st.n] > st.moveCap){ delete PROG.m[st.n]; changed = true; }
+    }
+    if(changed) saveProg();
+  })();
+
+  // ── DOM ───────────────────────────────────────────────────────
+  var $ = function(id){ return document.getElementById(id); };
+  var elBoard=$('board'), elGrid=$('grid'), elTiles=$('tiles'), elFx=$('fx');
+  var elShuf=$('shuf');
+
+  // ── 판 상태 ───────────────────────────────────────────────────
+  var G = null;
+  var shuffling = false;    // 섞는 중에는 시계가 멈춘다. '계속하기' 게이트와는 다른 것이다.
+  var CELL = 44, PAD = 5;
+  var nodes = {};        // 타일 id -> DOM
+  var handles = [];      // 돌고 있는 애니 손잡이. 타일당 하나.
+  var script = null;     // 재생 중인 대본 {steps, i, timer}
+  var paused = true, overShown = false;
+  var stageIdx = 0, bornCount = 0;
+  var selected = -1;     // 집은 칸(탭-탭·키보드 공통)
+  var cursor = -1;       // 키보드 커서. 집은 것과 다르다 — 섞으면 방향키 한 번에 교환이 된다.
+  var reduced = false;
+  try{ reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+
+  // ── 자리 계산 ────────────────────────────────────────────────
+  function layoutSize(){
+    var w = elBoard.clientWidth;
+    PAD = Math.max(4, Math.round(w * 0.014));
+    elBoard.style.setProperty('--pad', PAD + 'px');
+    // clientWidth 는 padding 이 없으므로 보드 전체 폭이다
+    CELL = (w - PAD*2) / C.W;
+    elGrid.style.gridTemplateColumns = 'repeat(' + C.W + ',1fr)';
+    elGrid.style.gridTemplateRows = 'repeat(' + C.H + ',1fr)';
+    if(elGrid.childElementCount !== C.N){
+      var h = '';
+      for(var i=0;i<C.N;i++) h += '<i></i>';
+      elGrid.innerHTML = h;
+    }
+    elFx.width = elBoard.clientWidth * (window.devicePixelRatio||1);
+    elFx.height = elBoard.clientHeight * (window.devicePixelRatio||1);
+    elFx.style.width = elBoard.clientWidth + 'px';
+    elFx.style.height = elBoard.clientHeight + 'px';
+  }
+  function posOf(i){ return { x: C.xOf(i)*CELL, y: C.yOf(i)*CELL }; }
+  function tf(i){ var p = posOf(i); return 'translate(' + p.x + 'px,' + p.y + 'px)'; }
+  function tfAt(x, y){ return 'translate(' + (x*CELL) + 'px,' + (y*CELL) + 'px)'; }
+
+  // ── 타일 DOM ─────────────────────────────────────────────────
+  function mkNode(tile, at){
+    var el = document.createElement('div');
+    el.className = 'tile c' + tile.c + (tile.kind ? ' it' : '');
+    el.style.width = CELL + 'px';
+    el.style.height = CELL + 'px';
+    el.style.transform = at;
+    // 특수는 고양이를 대신한다 — 바탕이 색을 알리고, 아이콘이 효과를 알린다.
+    if(tile.kind){
+      var bd = document.createElement('span');
+      bd.className = 'bd';
+      el.appendChild(bd);
+      var sp = document.createElement('span');
+      sp.className = 'sp k' + tile.kind;
+      el.appendChild(sp);
+    }else{
+      var img = document.createElement('img');
+      img.src = TILE_IMG[TILE_ID[tile.c]];
+      img.alt = '';
+      el.appendChild(img);
+    }
+    if(tile.mark){
+      var mk = document.createElement('span');
+      mk.className = 'mk mk' + tile.mark;
+      el.appendChild(mk);
+    }
+    elTiles.appendChild(el);
+    nodes[tile.id] = el;
+    return el;
+  }
+  // 작별 배지는 body 에 붙어 제 타이머로만 사라진다 — 판을 떠나거나 보드를 다시 그릴 때
+  // 그냥 두면 판 고르기 카드나 섞기 띠 위에 옛 칸 자리로 0.9초쯤 떠 있는다.
+  function clearSwept(){
+    var l = document.querySelectorAll('.swept'), i;
+    for(i=0;i<l.length;i++) if(l[i].parentNode) l[i].parentNode.removeChild(l[i]);
+  }
+  function layoutAll(){
+    clearSwept();
+    elTiles.innerHTML = '';
+    nodes = {};
+    for(var i=0;i<C.N;i++){
+      var tile = G.board[i];
+      if(tile) mkNode(tile, tf(i));
+    }
+  }
+  function resizeTiles(){
+    if(!G) return;        // 홈·안내 화면에는 판이 없다 — 옮길 타일도 없다(아래가 G.board 를 읽는다)
+    for(var id in nodes){
+      nodes[id].style.width = CELL + 'px';
+      nodes[id].style.height = CELL + 'px';
+    }
+    for(var i=0;i<C.N;i++){
+      var tile = G.board[i];
+      if(tile && nodes[tile.id]) nodes[tile.id].style.transform = tf(i);
+    }
+  }
+
+  // ── 애니 손잡이 ──────────────────────────────────────────────
+  // getAnimations() 는 쓰지 않는다 — 64칸 취소가 92.3ms 다. 손잡이를 모아 두면 8.1ms.
+  function anim(el, from, to, dur, ease){
+    if(reduced || dur <= 0){ el.style.transform = to; return null; }
+    el.style.transform = to;                       // 논리 자리를 먼저 박는다
+    var h;
+    try{
+      h = el.animate(
+        [{ transform: from }, { transform: to }],
+        { duration: dur, easing: ease || 'cubic-bezier(.3,.9,.4,1)', fill: 'both' });
+      handles.push(h);
+      h.finished.then(function(){ var k = handles.indexOf(h); if(k>=0) handles.splice(k,1); },
+                      function(){});
+    }catch(e){}
+    return h;
+  }
+  function cancelHandles(){
+    for(var i=0;i<handles.length;i++){ try{ handles[i].cancel(); }catch(e){} }
+    handles.length = 0;
+  }
+
+  // ── 대본 재생 ────────────────────────────────────────────────
+  // 한 단계의 '최종 상태'를 DOM 에 즉시 박는다. 애니는 옛 자리에서 끌어오는 장식일 뿐이다.
+  function applyStep(st, animate){
+    var i, f, s, el;
+    // 터짐 — nodes 에서는 즉시 떼고, 장식만 남긴다
+    for(i=0;i<st.clearedIds.length;i++){
+      el = nodes[st.clearedIds[i]];
+      if(!el) continue;
+      delete nodes[st.clearedIds[i]];
+      popOut(el, animate ? Math.max(MS.floor, Math.round(MS.pop * C.decay(st.k))) : 0);
+    }
+    // 태어난 특수 — 지워진 자리에 바로 선다. refill 이 그 칸을 안 메우므로 spawns 에 없다.
+    var bl = st.births || [];
+    for(i=0;i<bl.length;i++){
+      var bt = G.board[bl[i].cell];
+      if(bt && bt.id === bl[i].id && !nodes[bl[i].id]) mkNode(bt, tf(bl[i].cell));
+    }
+    // 낙하
+    for(i=0;i<st.falls.length;i++){
+      f = st.falls[i]; el = nodes[f.id];
+      // 앞 단계에서 생긴 타일이 이번에 낙하만 하는 수가 있다. 그때 노드가 아직 없다.
+      if(!el){ var bt = G.board[f.to]; if(bt && bt.id === f.id) el = mkNode(bt, tf(f.from)); }
+      if(!el) continue;
+      var from = tf(f.from), to = tf(f.to);
+      if(animate) anim(el, from, to, Math.max(MS.floor, Math.round(MS.fall * C.decay(st.k))));
+      else el.style.transform = to;
+    }
+    // 새 타일 — 꼭대기 위에서 들어온다
+    for(i=0;i<st.spawns.length;i++){
+      s = st.spawns[i];
+      var tile = G.board[s.to];
+      if(!tile || tile.id !== s.id) continue;
+      var startY = C.yOf(s.to) - s.above;
+      el = nodes[s.id] || mkNode(tile, tfAt(C.xOf(s.to), startY));
+      if(animate) anim(el, tfAt(C.xOf(s.to), startY), tf(s.to),
+                       Math.max(MS.floor, Math.round(MS.fall * C.decay(st.k))));
+      else el.style.transform = tf(s.to);
+    }
+  }
+  function popOut(el, dur){
+    if(dur <= 0){ el.remove(); return; }
+    var base = el.style.transform;
+    var h, gone = false;
+    function drop(){ if(gone) return; gone = true; el.remove(); }
+    try{
+      h = el.animate(
+        [{ transform: base + ' scale(1)', opacity: 1 },
+         { transform: base + ' scale(1.25)', opacity: 0 }],
+        { duration: dur, easing: 'ease-out', fill: 'both' });
+      handles.push(h);
+      h.finished.then(drop, drop);
+    }catch(e){ drop(); }
+    // WAAPI 가 안 돌거나(헤드리스·저전력) 느린 환경에서 장식이 쌓이지 않게
+    setTimeout(drop, dur + MS.floor);
+  }
+
+  function stepTick(){
+    if(!script) return;
+    var st = script.steps[script.i++];
+    applyStep(st, true);
+    burst(st);
+    if(script.i < script.steps.length){
+      // ★ reduced 면 첫 단계의 MS.slow(120ms)를 뺀다. core 가 st.ms 에 섞어 보내므로 여기서만 뺄 수 있다.
+      // 단계 사이 간격 자체는 남긴다 — '움직임을 줄여라' 는 설정이지 '한꺼번에 끝내라' 가 아니고,
+      // 3단계 연쇄를 0ms 로 몰면 무엇이 터졌는지 못 읽어 오히려 더 나쁘다.
+      // 마지막 단계의 ms 는 어차피 안 쓰이므로(여기 안 들어온다) 깊이1 한 수는 전후가 같다.
+      var wait = st.ms - (reduced && script.i === 1 ? MS.slow : 0);
+      script.timer = setTimeout(stepTick, Math.max(MS.floor, wait));
+    } else {
+      var sw = script.swept;
+      script = null;
+      sweepFx(sw);                 // ★ syncNodes 보다 먼저 — 배지가 아직 붙어 있어야 고를 수 있다
+      syncNodes();
+      afterMove();
+    }
+  }
+  // 대본을 즉시 끝까지 적용한다. 스냅의 알맹이다.
+  function finishScript(){
+    if(!script) return;
+    clearTimeout(script.timer);
+    while(script.i < script.steps.length) applyStep(script.steps[script.i++], false);
+    script = null;
+    afterMove();
+  }
+  // DOM 을 보드에 맞춘다. 논리가 진실이고 화면이 따라간다.
+  function syncNodes(){
+    var seen = {}, i, tile, el;
+    for(i=0;i<C.N;i++){
+      tile = G.board[i];
+      if(!tile) continue;
+      seen[tile.id] = 1;
+      el = nodes[tile.id];
+      if(!el){ mkNode(tile, tf(i)); continue; }
+      el.style.transform = tf(i);
+      // 표식은 도중에 떼어질 수 있다 — 다 모은 종류를 걷는다(core 의 sweepDone).
+      // 여기서 맞춰야 스냅·reduced 같은 연출 생략 경로에서도 배지가 안 남는다.
+      if(!tile.mark){
+        var mk = el.querySelector('span.mk');
+        if(mk) el.removeChild(mk);
+      }
+    }
+    // 보드에 없는데 남아 있는 노드. 터지는 중인 장식은 nodes 에서 이미 빠져 있다.
+    for(var id in nodes){
+      if(!seen[id]){ nodes[id].remove(); delete nodes[id]; }
+    }
+  }
+  // 교환 진입점의 첫 줄에서 무조건 부른다. 멱등이다.
+  function snapMove(){
+    cancelHandles();
+    finishScript();
+    if(G) syncNodes();
+  }
+
+  // ── 파티클·점수 문구 (캔버스 한 장, 단일 rAF) ──────────────────
+  var fxCtx = elFx.getContext('2d'), fxList = [];
+  var fxLog = [];     // 검사는 울리는 것이 아니라 이 장부를 본다
+  function burst(st){
+    var dpr = window.devicePixelRatio || 1, i;
+    for(i=0;i<st.cleared.length;i++){
+      var p = posOf(st.cleared[i]);
+      fxList.push({ x:(p.x+PAD+CELL/2)*dpr, y:(p.y+PAD+CELL/2)*dpr, t:0, life:360, r:CELL*0.22*dpr });
+    }
+    // ★ 특수가 터진 자리에서 파동이 간다.
+    // 가장자리 장식은 '이 타일이 특수다' 만 말하고, 터지는 순간에는 함께 사라진다 —
+    // 어느 쪽으로 얼마나 번졌는지는 아무 데도 안 남는다. 수확이 0 인 수가 절반을 넘는 판에서
+    // (측정 1판 72.5%) 특수가 일한 수만큼은 일했다고 보여야 한다.
+    // 논리는 이미 한 단계에 다 끝났다 — 파동은 순수 장식이라 대본 길이를 안 바꾼다.
+    var waves = 0;
+    if(!reduced){
+      var fd = st.fired || [];
+      // 여섯까지만. 연쇄 폭탄이 줄줄이 터지는 수에서 화면이 하얘진다.
+      for(i=0; i<fd.length && i<6; i++){
+        var fp = posOf(fd[i].cell);
+        fxList.push({ wave:fd[i].kind, x:(fp.x+PAD+CELL/2)*dpr, y:(fp.y+PAD+CELL/2)*dpr,
+                      t:0, life:MS.wave });
+        waves++;
+      }
+    }
+    // ★ 점수 문구는 띄우지 않는다 — 스테이지형이라 점수가 화면에 없다(구상 §0).
+    // 그 자리를 간식이 카운터로 날아가는 연출이 대신한다.
+    flyGot(st);
+    // 소리는 연출과 같은 박자다 — stepTick 이 step 마다 burst 를 부르므로 연쇄가 그대로 들린다.
+    sfx.pop(st.k, st.cleared.length);
+    var fi;
+    for(fi=0; fi<(st.fired||[]).length && fi<3; fi++) sfx.fire(st.fired[fi].kind);
+    for(fi=0; fi<(st.births||[]).length && fi<2; fi++) sfx.born(st.births[fi].kind);
+    fxLog.push({ k:st.k, cells:st.cleared.length, score:st.score, got:(st.got||[]).length,
+                 waves:waves });
+    if(fxLog.length > 400) fxLog.shift();
+  }
+  // 먹은 간식을 그 칸에서 머리글 카운터로 날린다. 캔버스가 아니라 DOM 이라
+  // 배지 그림(--churu 등)을 그대로 쓰고 색·모양이 한 치도 안 어긋난다.
+  function flyGot(st){
+    var gl = st.got || [];
+    // 넷을 넘으면 소리를 보태지 않는다 — 한 수에 여덟이 들어오면 종소리가 뭉개진다.
+    for(var gi=0; gi<gl.length && gi<4; gi++) sfx.got(gl[gi].mark, gi);
+    if(!gl.length || reduced) return;
+    var br = elBoard.getBoundingClientRect();
+    for(var i=0;i<gl.length && i<8;i++){
+      var g = gl[i], tgt = document.querySelector('#goals .mk' + g.mark);
+      if(!tgt) continue;
+      var p = posOf(g.cell), tr = tgt.getBoundingClientRect();
+      var sx = br.left + PAD + p.x + CELL/2, sy = br.top + PAD + p.y + CELL/2;
+      var el = document.createElement('span');
+      el.className = 'fly mk mk' + g.mark;
+      el.style.left = (sx - 11.5) + 'px';
+      el.style.top  = (sy - 11.5) + 'px';
+      el.style.transitionDelay = (i*45) + 'ms';
+      document.body.appendChild(el);
+      flyOne(el, tr.left + tr.width/2 - sx, tr.top + tr.height/2 - sy, i*45, tgt.parentNode);
+    }
+  }
+  function flyOne(el, dx, dy, delay, goalEl){
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.62)';
+      el.style.opacity = '.15';
+    }); });
+    setTimeout(function(){
+      if(el.parentNode) el.parentNode.removeChild(el);
+      if(goalEl && goalEl.classList){
+        goalEl.classList.remove('pop');
+        void goalEl.offsetWidth;          // 재생을 다시 걸려면 리플로를 한 번 태운다
+        goalEl.classList.add('pop');
+      }
+    }, MS.flyMs + delay);
+  }
+
+  // ★ 파동 — 줄은 양끝으로 달려가는 띠, 십자는 사방, 폭탄은 중심에서 퍼지는 고리다.
+  // 모양만 보고 무엇이 터졌는지 알아야 하므로 넷이 서로 안 닮게 했다.
+  // 머리는 밝고 꼬리는 사라진다 — 어느 쪽으로 가는지가 그 기울기에 들어 있다.
+  var WDIR = {};
+  WDIR[C.KIND.LINE_H] = [[-1,0],[1,0]];
+  WDIR[C.KIND.LINE_V] = [[0,-1],[0,1]];
+  WDIR[C.KIND.CROSS]  = [[-1,0],[1,0],[0,-1],[0,1]];
+  function drawWave(f, k, dpr){
+    var fade = 1 - k * k;                       // 끝에서 급히 사라진다 — 터짐을 안 가린다
+    fxCtx.save();
+    fxCtx.globalAlpha = fade;
+    if(f.wave === C.KIND.BOMB){
+      // 3x3 을 덮는 고리 하나. 선이 굵게 시작해 얇아지며 바깥으로 민다.
+      var rad = CELL * 1.75 * dpr * (0.25 + k * 0.75);
+      var lw = Math.max(1, CELL * 0.24 * dpr * (1 - k * 0.75));
+      ring(f.x, f.y, rad, lw + 3 * dpr, 'rgba(74,56,40,.4)');    // 그늘이 먼저 — 밝은 타일에서 모양을 세운다
+      ring(f.x, f.y, rad, lw, 'rgba(242,176,106,.95)');          // --accent2. 폭탄 장식과 같은 주황이다
+      fxCtx.restore();
+      return;
+    }
+    var dirs = WDIR[f.wave];
+    if(!dirs){ fxCtx.restore(); return; }
+    var head = k * CELL * 8 * dpr;               // 보드 한쪽 끝까지
+    var tail = Math.max(0, head - CELL * 1.6 * dpr);
+    var half = CELL * 0.25 * dpr;                // 띠 두께의 절반
+    for(var d=0; d<dirs.length; d++){
+      band(f, dirs[d], tail, head, half + 3 * dpr, 'rgba(74,56,40,0)', 'rgba(74,56,40,.5)');
+      band(f, dirs[d], tail, head, half, 'rgba(255,250,240,0)', 'rgba(255,250,240,.97)');
+    }
+    fxCtx.restore();
+  }
+  function ring(x, y, r, w, color){
+    fxCtx.strokeStyle = color;
+    fxCtx.lineWidth = w;
+    fxCtx.beginPath();
+    fxCtx.arc(x, y, r, 0, 6.2832);
+    fxCtx.stroke();
+  }
+  // 꼬리에서 머리로 짙어지는 띠 한 장. 기울기 자체가 '가는 방향' 을 말한다.
+  function band(f, dir, tail, head, half, c0, c1){
+    var dx = dir[0], dy = dir[1];
+    var hx = f.x + dx * head, hy = f.y + dy * head;
+    var tx = f.x + dx * tail, ty = f.y + dy * tail;
+    var g = fxCtx.createLinearGradient(tx, ty, hx, hy);
+    g.addColorStop(0, c0);
+    g.addColorStop(1, c1);
+    fxCtx.fillStyle = g;
+    fxCtx.beginPath();
+    if(dx) fxCtx.rect(Math.min(tx, hx), f.y - half, Math.abs(hx - tx), half * 2);
+    else   fxCtx.rect(f.x - half, Math.min(ty, hy), half * 2, Math.abs(hy - ty));
+    fxCtx.fill();
+  }
+
+  var lastFx = 0;
+  function drawFx(now){
+    var dt = lastFx ? Math.min(100, now - lastFx) : 16;
+    lastFx = now;
+    fxCtx.clearRect(0,0,elFx.width,elFx.height);
+    var dpr = window.devicePixelRatio || 1;
+    for(var i=fxList.length-1;i>=0;i--){
+      var f = fxList[i];
+      f.t += dt;
+      var k = f.t / f.life;
+      if(k >= 1){ fxList.splice(i,1); continue; }
+      if(f.wave){ drawWave(f, k, dpr); }
+      else if(f.txt){
+        fxCtx.save();
+        fxCtx.globalAlpha = k < .15 ? k/.15 : (1 - (k-.15)/.85);
+        fxCtx.font = '800 ' + (15 + Math.min(6, f.k*2)) * dpr + 'px system-ui,sans-serif';
+        fxCtx.textAlign = 'center';
+        fxCtx.lineWidth = 4*dpr; fxCtx.strokeStyle = 'rgba(255,250,240,.95)';
+        fxCtx.strokeText(f.txt, f.x, f.y - k*26*dpr);
+        fxCtx.fillStyle = f.k > 1 ? '#e8905a' : '#5a4636';
+        fxCtx.fillText(f.txt, f.x, f.y - k*26*dpr);
+        fxCtx.restore();
+      } else {
+        fxCtx.save();
+        fxCtx.globalAlpha = 1 - k;
+        fxCtx.fillStyle = 'rgba(255,250,240,.9)';
+        fxCtx.beginPath();
+        fxCtx.arc(f.x, f.y, f.r * (1 + k*1.6), 0, 6.2832);
+        fxCtx.fill();
+        fxCtx.restore();
+      }
+    }
+  }
+
+  // ── 머리글 ───────────────────────────────────────────────────
+  // ★ 시계가 없다. 제한은 수다 — rAF 는 파티클만 돌린다.
+  var rafId = 0;
+  function frame(now){
+    rafId = requestAnimationFrame(frame);
+    drawFx(now);
+  }
+  var wasLow = false;
+  function paintMoves(){
+    var n = G && G.movesLeft !== undefined ? G.movesLeft : 0;
+    $('movesNum').textContent = n;
+    var isLow = n <= 5;
+    // 경계를 '넘어설 때' 한 번만 울린다. 매 수마다 울리면 다섯 수 내내 재촉당한다.
+    if(isLow && !wasLow && G && !G.over && n > 0) sfx.low();
+    wasLow = isLow;
+    $('movesNum').classList.toggle('low', isLow);
+    // ★ releaseBy 를 지났는지로 보면 안 된다 — 못 붙인 할당량이 acc 로 굴러가므로
+    // 그때 "다 내려왔다"는 거짓말이 된다. 실제로 다 뿌렸는지(placed >= total)만 본다.
+    var c = G && G.state.collect, done = !!(c && c.placed >= c.total);
+    var el = $('doneNote');
+    el.textContent = done ? t('allDown') : '';
+    el.classList.toggle('on', done && !G.over);
+  }
+  // ★ 획득이 목표를 넘을 수 있다 — 여유분을 뿌리기 때문이다. 보여 줄 때 자른다.
+  // 다 모은 종류는 숫자 대신 ✔ 만 남긴다 — 더 걷을 게 없으니 '10/10' 은 읽힐 일이 없고,
+  // 칸이 줄어들어 아직 모자란 종류가 눈에 먼저 들어온다.
+  // 표식은 배경그림뿐인 빈 span 이라 읽어 줄 이름이 없다. 숫자가 \u2714 로 줄면서
+  // 칸끼리도 구분이 안 되므로, 칸 자체에 '츄르 10개 중 7개' 를 붙인다.
+  // ★ 안내 화면은 '몇 개를 모아라' 만 말한다. 판 화면의 0/5 를 그대로 쓰면
+  // 아직 시작도 안 한 판이 이미 진행 중인 것처럼 읽힌다 — 0 은 여기서 군더더기다.
+  function needHtml(goal){
+    var h = '', names = (L[lang] && L[lang].marks) || L.ko.marks, i;
+    for(i=0;i<goal.length;i++){
+      if(!goal[i]) continue;
+      h += '<div class="goal" aria-label="' + t('needMark', { mark:names[i] || '', n:goal[i] }) + '">'
+         + '<span class="mk mk' + (i+1) + '"></span>' + goal[i] + '</div>';
+    }
+    return h;
+  }
+  function goalHtml(c){
+    var h = '', names = (L[lang] && L[lang].marks) || L.ko.marks;
+    for(var i=0;i<c.goal.length;i++){
+      if(!c.goal[i]) continue;
+      var got = Math.min(c.got[i], c.goal[i]), nm = names[i] || '';
+      h += got >= c.goal[i]
+         ? '<div class="goal done" aria-label="' + t('allGot', { mark:nm }) + '">'
+           + '<span class="mk mk' + (i+1) + '"></span>\u2714</div>'
+         : '<div class="goal" aria-label="' + t('gotOf', { mark:nm, got:got, goal:c.goal[i] }) + '">'
+           + '<span class="mk mk' + (i+1) + '"></span>' + got + '<i>/' + c.goal[i] + '</i></div>';
+    }
+    return h;
+  }
+  function paintGoals(){
+    if(!G || !G.state.collect) return;
+    $('goals').innerHTML = goalHtml(G.state.collect);
+  }
+  function paintStages(){
+    var h = '', cleared = 0, nextI = -1, i;
+    for(i=0;i<STAGES.length;i++){
+      if(PROG.c.indexOf(STAGES[i].n) >= 0) cleared++;
+      else if(nextI < 0) nextI = i;            // 깨지 않은 첫 판이 '다음' 이다
+    }
+    for(i=0;i<STAGES.length;i++){
+      var done = PROG.c.indexOf(STAGES[i].n) >= 0;
+      h += '<button class="stbtn' + (done ? ' clear' : '') + (i === nextI ? ' next' : '') + '" data-i="' + i + '">'
+         + STAGES[i].n
+         + '<small>' + (done ? '\u2714 ' + (PROG.m[STAGES[i].n] || '')
+                              : t('capMoves', { n: STAGES[i].moveCap })) + '</small></button>';
+    }
+    $('stageList').innerHTML = h;
+    $('progLine').textContent = t('progress', { done: cleared, all: STAGES.length });
+    // 다음 판이 스크롤 밖이면 보이게 끌어온다
+    var nb = nextI >= 0 ? $('stageList').children[nextI] : null;
+    if(nb && nb.scrollIntoView) nb.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ── 한 수 ────────────────────────────────────────────────────
+  function doSwap(a, b){
+    snapMove();                       // 첫 줄. 무조건.
+    if(!G || G.over || paused || shuffling) return;
+    clearSel();
+    var r = C.play(G, a, b);
+    if(!r.ok){
+      if(r.reason === 'nomatch'){ rejectAnim(a, b); sfx.nope(); }
+      return;
+    }
+    swapAnim(a, b);
+    sfx.swap();
+    countBirths(r);
+    paintMoves(); paintGoals();
+    script = { steps:r.steps, i:0, timer:0, swept:r.swept };
+    script.timer = setTimeout(stepTick, reduced ? 0 : Math.max(MS.floor, MS.swap - MS.lap));
+  }
+  // 집은 특수를 다시 탭해 터뜨린다 — 한 수를 쓴다.
+  function doTap(i){
+    snapMove();
+    if(!G || G.over || paused || shuffling) return;
+    var r = C.playTap(G, i);
+    if(!r.ok) return;
+    countBirths(r);
+    paintMoves(); paintGoals();
+    script = { steps:r.steps, i:0, timer:0, swept:r.swept };
+    script.timer = setTimeout(stepTick, reduced ? 0 : MS.floor);
+  }
+  function countBirths(r){
+    for(var i=0;i<r.steps.length;i++) bornCount += (r.steps[i].births || []).length;
+  }
+  function swapAnim(a, b){
+    // play 가 이미 두 칸을 바꿔 놨다. a 에 있던 타일은 지금 b 에 있다.
+    // 그 타일을 '옛 자리(a)' 에서 새 자리(b) 로 끌어온다.
+    var toB = G.board[b], toA = G.board[a];
+    var eb = toB && nodes[toB.id], ea = toA && nodes[toA.id];
+    if(eb) anim(eb, tf(a), tf(b), MS.swap);
+    if(ea) anim(ea, tf(b), tf(a), MS.swap);
+  }
+  function rejectAnim(a, b){
+    // 보드는 처음부터 안 바뀐다. 눈에만 갔다 온다.
+    var ea = nodes[G.board[a] && G.board[a].id], eb = nodes[G.board[b] && G.board[b].id];
+    var pa = posOf(a), pb = posOf(b);
+    var dx = (pb.x - pa.x) * 0.42, dy = (pb.y - pa.y) * 0.42;
+    function nudge(el, sx, sy, home){
+      if(!el || reduced) return;
+      var h;
+      try{
+        h = el.animate(
+          [{ transform: home }, { transform: 'translate(' + sx + 'px,' + sy + 'px)' }, { transform: home }],
+          { duration: MS.back, easing: 'ease-in-out', fill: 'both' });
+        handles.push(h);
+        h.finished.then(function(){ var k=handles.indexOf(h); if(k>=0) handles.splice(k,1); }, function(){});
+      }catch(e){}
+    }
+    nudge(ea, pa.x+dx, pa.y+dy, tf(a));
+    nudge(eb, pb.x-dx, pb.y-dy, tf(b));
+  }
+
+  // ★ 다 모은 종류를 판에서 걷는다 — core 가 이미 떼었고(sweepDone), 여기선 작별만 보인다.
+  // 연쇄 도중이 아니라 대본이 다 끝난 뒤에 한 번 돈다 — 터지는 중간에 섞이면 어지럽다.
+  function sweepFx(sw){
+    if(!sw || !sw.length || !G) return;
+    if(G.over) return;             // 승패 화면이 덮는다 — 소리까지 겹치면 뭉개진다
+    // ★ 배지가 실제로 화면에 떠 있던 칸만 고른다.
+    // refill 은 budget 만 보는데 got 은 수가 끝나야 오르므로, '이번 수가 다 채우는 종류' 가
+    // 그 수의 연쇄 도중 새 타일에 계속 붙는다. 그 타일은 sweepDone 이 재생 전에 mark 를 0 으로
+    // 바꿔 놓아 배지가 한 번도 안 그려진다 — 거기에 ✔ 를 띄우면 맨 고양이에서 체크가 솟는다.
+    // 실측 걷는 수의 11~13%, 걷힌 배지의 8% 가 이 경우였다. 소리의 개수도 여기서 맞춘다.
+    var seen = [], i, tl, nd;
+    for(i=0;i<sw.length;i++){
+      tl = G.board[sw[i].cell];
+      nd = tl && nodes[tl.id];
+      if(nd && nd.querySelector('span.mk')) seen.push(sw[i]);
+    }
+    if(!seen.length) return;
+    sfx.sweep(seen.length);
+    if(reduced) return;
+    var br = elBoard.getBoundingClientRect(), sz = Math.round(CELL * 0.54);
+    for(i=0;i<seen.length && i<12;i++){
+      var p = posOf(seen[i].cell);
+      var el = document.createElement('span');
+      el.className = 'swept mk mk' + seen[i].mark;
+      el.style.width = sz + 'px';
+      el.style.height = sz + 'px';
+      el.style.left = (br.left + PAD + p.x + CELL * 0.49) + 'px';
+      el.style.top  = (br.top  + PAD + p.y + CELL * 0.49) + 'px';
+      el.style.transitionDelay = (i * 35) + 'ms';
+      el.innerHTML = '<b>\u2714</b>';
+      document.body.appendChild(el);
+      sweptOne(el, i * 35);
+    }
+  }
+  function sweptOne(el, delay){
+    var up = Math.round(CELL * 0.34);
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      el.style.transform = 'translateY(-' + up + 'px) scale(1.3)';
+      el.style.opacity = '0';
+    }); });
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 520 + delay);
+  }
+
+  function afterMove(){
+    paintMoves(); paintGoals();
+    if(G.over){ endRound(); return; }
+    if(!C.hasMove(G.board)) runShuffle();
+  }
+
+  // ── 섞기 — 수를 쓰지 않는다 (구상 §6) ─────────────────────────
+  function runShuffle(){
+    if(shuffling || G.over) return;
+    shuffling = true;
+    elShuf.style.display = 'block';
+    $('shufSub').textContent = t('shufSub');        // 남은 수가 안 줄어드는 것이 보여야 한다
+    elShuf.firstChild.nodeValue = t('shuffling');
+    sfx.shuffle();
+    var fade = reduced ? 0 : MS.shufFade;
+    setTimeout(function(){
+      C.doShuffle(G);
+      layoutAll();
+      setTimeout(function(){
+        elShuf.style.display = 'none';
+        shuffling = false;
+        if(!C.hasMove(G.board)) runShuffle();        // 설마를 위한 되풀이
+      }, reduced ? 0 : MS.shuffle - fade);
+    }, fade);
+  }
+
+  // ── 입력 — Pointer Events 한 경로 ─────────────────────────────
+  var drag = null;
+  function cellAt(clientX, clientY){
+    var r = elTiles.getBoundingClientRect();
+    var x = Math.floor((clientX - r.left) / CELL);
+    var y = Math.floor((clientY - r.top) / CELL);
+    if(x < 0 || y < 0 || x >= C.W || y >= C.H) return -1;
+    return C.idx(x, y);
+  }
+  function clearSel(){
+    if(selected >= 0){
+      var tile = G && G.board[selected];
+      if(tile && nodes[tile.id]) nodes[tile.id].classList.remove('sel');
+    }
+    selected = -1;
+    clearBlast();
+  }
+  function setSel(i){
+    clearSel();
+    selected = i;
+    var tile = G.board[i];
+    if(tile && nodes[tile.id]) nodes[tile.id].classList.add('sel');
+    if(tile && tile.kind) showBlast(i);
+    sfx.pick();
+  }
+
+  // ★ 터질 칸은 blastCells 가 아니라 expandSpecials 로 센다 —
+  // 영역 안에 다른 특수가 있으면 연쇄분이 빠져 숫자가 실제보다 적게 나온다.
+  // 틀리는 숫자는 없는 숫자보다 나쁘다.
+  var blastOn = [];
+  function clearBlast(){
+    for(var i=0;i<blastOn.length;i++) blastOn[i].classList.remove('blast');
+    blastOn = [];
+    var c = elTiles.querySelector('span.cnt');
+    if(c && c.parentNode){ c.parentNode.classList.remove('cntdown'); c.parentNode.removeChild(c); }
+  }
+  function showBlast(i){
+    if(!G || script || shuffling) return;
+    var ex = C.expandSpecials(G.board, [i]);
+    // 타일 변수를 t 라고 부르지 않는다 — 말 함수 t() 를 가려 아래 t('cells') 가 터진다.
+    var marks = 0, j, tl;
+    for(j=0;j<ex.cells.length;j++){
+      tl = G.board[ex.cells[j]];
+      if(!tl) continue;
+      if(tl.mark) marks++;
+      var el = nodes[tl.id];
+      if(el){ el.classList.add('blast'); blastOn.push(el); }
+    }
+    var host = G.board[i] && nodes[G.board[i].id];
+    if(host){
+      host.classList.toggle('cntdown', C.yOf(i) === 0);
+      var sp = document.createElement('span');
+      sp.className = 'cnt';
+      sp.innerHTML = t('cells', { n: ex.cells.length }) + (marks ? ' <b>+' + marks + '</b>' : '');
+      host.appendChild(sp);
+    }
+  }
+  elBoard.addEventListener('pointerdown', function(e){
+    if(!G || G.over || paused || shuffling) return;
+    var i = cellAt(e.clientX, e.clientY);
+    if(i < 0) return;
+    drag = { id:e.pointerId, from:i, x:e.clientX, y:e.clientY, done:false };
+    try{ elBoard.setPointerCapture(e.pointerId); }catch(err){}
+    // preventDefault 는 부르지 않는다 (touch-action:none 이 확대를 막는다)
+  });
+  elBoard.addEventListener('pointermove', function(e){
+    if(!drag || drag.done || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    var THRESH = Math.max(10, CELL * 0.28);
+    if(Math.abs(dx) < THRESH && Math.abs(dy) < THRESH) return;
+    // 임계를 넘는 '그 순간 그 변위'의 우세축으로 확정한다.
+    // 최종 변위로 정하면 손가락이 휘는 동안 방향이 뒤집힌다.
+    var x = C.xOf(drag.from), y = C.yOf(drag.from), tx = x, ty = y;
+    if(Math.abs(dx) >= Math.abs(dy)) tx = x + (dx > 0 ? 1 : -1);
+    else ty = y + (dy > 0 ? 1 : -1);
+    drag.done = true;
+    if(tx < 0 || ty < 0 || tx >= C.W || ty >= C.H) return;
+    doSwap(drag.from, C.idx(tx, ty));
+  });
+  function endDrag(e){
+    if(!drag || (e && e.pointerId !== drag.id)) return;
+    var wasTap = !drag.done &&
+      Math.abs(e.clientX - drag.x) < 8 && Math.abs(e.clientY - drag.y) < 8;
+    var from = drag.from;
+    drag = null;
+    if(!wasTap) return;
+    // 탭-탭
+    if(selected < 0){ setSel(from); return; }
+    if(selected === from){
+      // 집은 특수를 다시 탭하면 발동한다.
+      // ★ 연출이 도는 동안에는 발동시키지 않는다 — 빨리 넘기려던 탭이 수를 날린다(구상 §8).
+      var tile = G.board[from];
+      clearSel();
+      if(tile && tile.kind && !script && !shuffling) doTap(from);
+      return;
+    }
+    if(C.adjacent(selected, from)){ var s = selected; clearSel(); doSwap(s, from); }
+    else setSel(from);
+  }
+  elBoard.addEventListener('pointerup', endDrag);
+  elBoard.addEventListener('pointercancel', function(e){ if(drag && e.pointerId===drag.id) drag = null; });
+
+  // 키보드 — 방향키로 커서를 옮기고, Space·Enter 로 집고, 집은 채 방향키로 민다
+  function setCursor(i){
+    if(cursor >= 0){
+      var old = G.board[cursor];
+      if(old && nodes[old.id]) nodes[old.id].classList.remove('cur');
+    }
+    cursor = i;
+    var tile = G.board[i];
+    if(tile && nodes[tile.id]) nodes[tile.id].classList.add('cur');
+  }
+  function clearCursor(){
+    if(cursor >= 0){
+      var tile = G.board[cursor];
+      if(tile && nodes[tile.id]) nodes[tile.id].classList.remove('cur');
+    }
+    cursor = -1;
+  }
+  document.addEventListener('keydown', function(e){
+    if(!G || G.over || paused || shuffling) return;
+    var k = e.key;
+    var dx = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0;
+    var dy = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0;
+    if(dx || dy){
+      if(cursor < 0){ setCursor(C.idx(0,0)); e.preventDefault(); return; }
+      if(selected >= 0){                       // 집은 채 밀면 교환
+        var tx = C.xOf(selected) + dx, ty = C.yOf(selected) + dy;
+        if(tx>=0 && ty>=0 && tx<C.W && ty<C.H){
+          var s = selected; clearSel(); doSwap(s, C.idx(tx,ty)); setCursor(C.idx(tx,ty));
+        }
+        e.preventDefault(); return;
+      }
+      var nx = Math.min(C.W-1, Math.max(0, C.xOf(cursor)+dx));
+      var ny = Math.min(C.H-1, Math.max(0, C.yOf(cursor)+dy));
+      setCursor(C.idx(nx,ny)); e.preventDefault();
+    } else if(k === ' ' || k === 'Enter'){
+      if(cursor < 0) setCursor(C.idx(0,0));
+      else if(selected === cursor) clearSel();
+      else setSel(cursor);
+      e.preventDefault();
+    } else if(k === 'Escape'){
+      clearSel(); e.preventDefault();
+    }
+  });
+
+  // ── 화면 크기 ─────────────────────────────────────────────────
+  // 일시정지가 없다. 시간이 안 가므로 멈출 것이 없다 — 판을 떠나도 수는 그대로다.
+  var rzTimer = 0, lastW = 0;
+  window.addEventListener('resize', function(){
+    if(elBoard.clientWidth === lastW) return;       // iOS 주소창 접힘은 높이만 바꾼다
+    lastW = elBoard.clientWidth;
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(function(){
+      snapMove(); layoutSize(); resizeTiles();
+    }, 120);
+  });
+
+  // ── 랭킹 ─────────────────────────────────────────────────────
+  // 3호(냥냥 배웅)의 얼개를 그대로 옮겼다. 다른 것은 **무엇을 점수로 삼는가** 하나다.
+  // 배웅은 깬 판 + 깃발 셋이었고, 여기는 **깬 판 수** 뿐이다 — 구상 §0 이 정한 대로,
+  // 화면에 점수가 없는 게임이라 랭킹에만 쓰는 숫자를 따로 만들지 않는다.
+  // 최소 수 기록은 랭킹에 안 넣는다. 판마다 잣대가 달라 한 줄로 더할 수가 없고,
+  // 더하면 '적을수록 좋은 것' 과 '많을수록 좋은 것' 이 한 숫자에서 싸운다.
+  var RANK = { url:'https://oxuenkogwfzirengpylp.supabase.co',
+               key:'sb_publishable_GsYeH74TA7GNmsfYtyjS1g_XOFvBTPc',
+               game:'nyang-pang', timer:0, err:'', box:null };
+  // ★ 판을 늘리면 DB 의 review_score·hard_max 도 **같이** 올려야 한다(냥냥머지-운영/냥냥팡-랭킹.sql).
+  // 둘은 같은 값이어야 한다 — 숨김은 '>' 일 때만이라 만점은 안 숨고, 벌려 두면 그 사이를
+  // 받아 놓고 숨긴다. 코드만 100 판으로 늘리면 31판째부터 서버가 거절한다.
+  var RANK_MAX = STAGES.length;
+  // 정식 웹 주소에서만 등록한다 — file://·로컬·아티팩트 미리보기가 진짜 랭킹을 더럽히지 않게
+  RANK.live = /^https:$/.test(location.protocol) &&
+    !/(^localhost$|^127\.|claude\.ai$|claudeusercontent)/.test(location.hostname);
+
+  function clientId(){
+    var id = store('jelly_cid');
+    if(!id){ id = 'c' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); store('jelly_cid', id); }
+    return id;
+  }
+  function myNick(){
+    var n = store('jelly_nick') || store('nyang_nick');
+    if(!n){ n = t('defNick') + (1000 + Math.floor(Math.random()*9000)); store('jelly_nick', n); }
+    return n;
+  }
+  function numOf(k){ return parseInt(store(k) || '0', 10) || 0; }
+
+  // 깬 판 수. PROG.c 를 그대로 세지 않고 지금 있는 판과 맞대 본다 —
+  // 판을 줄이거나 번호를 바꾸면 옛 저장에 없는 번호가 남아, 30판짜리에서 31 이 나올 수 있다.
+  function cleared(){
+    var n = 0;
+    for(var i=0;i<STAGES.length;i++) if(PROG.c.indexOf(STAGES[i].n) >= 0) n++;
+    return n;
+  }
+
+  // ★ 저장키가 pang_best 가 아니다. 거기엔 **옛 타임어택 최고점**(수십만)이 남아 있어,
+  // 그걸 '내 최고' 로 읽으면 30 판을 다 깨도 n > best 가 영영 거짓이라 한 번도 안 올라간다.
+  // 보내졌다 해도 review_score 를 한참 넘어 섀도 숨김에 걸린다. 새 이름으로 시작한다.
+  function submitProgress(){
+    var n = cleared();
+    if(n > numOf('pang_rank_best')){ store('pang_rank_best', n); store('pang_rank_pend', n); }
+    var send = numOf('pang_rank_pend');
+    if(!send || !RANK.live) return;
+    rankFetch('rpc/submit_score', { method:'POST', body:JSON.stringify({
+        p_game:RANK.game, p_name:myNick(), p_score:send, p_client_id:clientId() }) })
+      .then(function(){
+        RANK.err = '';
+        if(numOf('pang_rank_pend') <= send) store('pang_rank_pend', '');
+        if(rankUp()) loadBoard();
+      })
+      .catch(function(e){ RANK.err = e.human || ''; });   // 보낼 값은 남긴다 — 다음에 다시 올린다
+  }
+
+  // ★ 서버가 돌려준 거절 사유가 '이름' 얘기인가. 이 한국어는 **UI 말이 아니라 서버 응답**이라
+  // 말(L) 블록에 안 들어간다 — 화면을 영어로 바꿔도 서버는 여전히 한국어로 답한다.
+  // 여기서 L.ko 를 읽으면 영어 화면에서 매칭이 깨져 엉뚱한 안내가 붙는다.
+  function aboutNick(msg){ return msg.indexOf('\uc774\ub984') >= 0; }   // '이름'
+
+  function rankFetch(path, opt){
+    opt = opt || {};
+    opt.headers = { apikey:RANK.key, Authorization:'Bearer ' + RANK.key, 'Content-Type':'application/json' };
+    return fetch(RANK.url + '/rest/v1/' + path, opt).then(function(r){
+      if(r.ok) return r.status === 204 ? null : r.json();
+      return r.json().catch(function(){ return {}; }).then(function(e){
+        var m = (e && e.message) || ('HTTP ' + r.status);
+        var err = new Error(m); err.status = r.status;
+        // 서버가 한국어로 돌려준 말만 사람에게 보인다. 영어 내부 메시지는 감춘다.
+        err.human = /[가-힣]/.test(m) ? m : '';
+        throw err;
+      });
+    });
+  }
+
+  // 랭킹 창이 아직 열려 있는가. 닫힌 뒤에도 타이머가 돌면 지워진 자리에 글씨를 쓴다 —
+  // 조용히 아무 일도 안 일어나서 버그가 안 보인다. 여기서 스스로 멈춘다.
+  function rankUp(){
+    if(RANK.box && RANK.box.classList.contains('on')) return true;
+    clearInterval(RANK.timer); RANK.timer = 0;
+    return false;
+  }
+  function loadBoard(){
+    if(!rankUp()) return;
+    var n = cleared(), nick = myNick();
+    $('rankMine').textContent = n ? t('rankMine', { n:n, name:nick }) : t('rankNone', { name:nick });
+    if(!RANK.live) return;          // 막힐 요청을 보내지 않는다(안내는 openRank 가 깔아 둔다)
+    rankFetch('progress_public?game=eq.' + RANK.game +
+              '&select=name,score,reached_at&order=score.desc,reached_at.asc&limit=50')
+      .then(function(rows){
+        if(!rankUp()) return;
+        var ol = $('rankList'); ol.textContent = '';
+        var me = nick, best = numOf('pang_rank_best');
+        (rows || []).forEach(function(r, i){
+          var li = document.createElement('li');
+          if(i === 0) li.className = 'top1';
+          if(r.name === me && r.score === best) li.classList.add('me');
+          var rk = document.createElement('span'); rk.className = 'rk';
+          rk.textContent = i === 0 ? '\uD83D\uDC51' : t('nth', { n:i+1 });
+          var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = r.name;
+          var sc = document.createElement('span'); sc.textContent = t('stagesN', { n:r.score });
+          li.appendChild(rk); li.appendChild(nm); li.appendChild(sc); ol.appendChild(li);
+        });
+        // 서버가 거절하는 길이 넷이다 — 이름 검열 · 게임 미등록 · 점수 범위 · 하루 한도.
+        // 넷 모두에 '이름을 바꾸세요' 를 붙이면 셋은 엉뚱한 곳으로 안내한다. 이름 얘기일 때만 붙인다.
+        $('rankMsg').textContent = RANK.err
+          ? (t('rankRej', { e:RANK.err }) + (aboutNick(RANK.err) ? t('rankRejNick') : ''))
+          : (rows && rows.length) ? t('rankTick') : t('rankEmpty');
+      })
+      .catch(function(e){
+        if(!rankUp()) return;
+        // status 가 없으면 HTTP 응답 자체가 없었다는 뜻이다 — 오프라인이거나 서버에 못 닿았거나.
+        // 랭킹 서버가 통째로 사라져도 플레이어에겐 이 분기만 보이므로 여기 문구가 유일한 단서다.
+        $('rankMsg').textContent = e.status === 404 ? t('rankSoon')
+          : e.status ? t('rankFail', { e:e.human || e.message })
+          : RANK.live ? t('rankNoNet') : t('rankLocal');
+      });
+  }
+  function saveNick(){
+    var v = ($('nickIn').value || '').trim().slice(0, 10);
+    if(!v){ $('rankMsg').textContent = t('needNick'); return; }
+    store('jelly_nick', v);
+    var best = numOf('pang_rank_best');
+    if(best){ store('pang_rank_pend', best); submitProgress(); }   // 새 이름으로 다시 올린다
+    $('rankMsg').textContent = t('saved');
+    loadBoard();
+  }
+  function openRank(){
+    sfx.pick();
+    $('rankTitle').textContent = t('rank');
+    $('rankHow').textContent = t('rankHow', { n:RANK_MAX });
+    $('nickLab').textContent = t('nickLab');
+    $('nickSave').textContent = t('save');
+    $('rankBack').textContent = t('pick');
+    $('nickIn').value = myNick();
+    $('rankMsg').textContent = RANK.live ? t('rankWait') : t('rankLocal');
+    $('rankList').textContent = '';
+    // 홈 시트를 끄지 않는다 — 끄면 그 아래 **빈 판**(머리글 '0 남은 수' 까지)이 드러난다.
+    // 랭킹은 홈에서만 열리므로 홈 위에 그대로 얹는다. DOM 에서 rankSheet 가 homeSheet 뒤라 위에 그려진다.
+    $('rankSheet').classList.add('on');
+    RANK.box = $('rankSheet');
+    loadBoard();
+    clearInterval(RANK.timer);
+    RANK.timer = setInterval(loadBoard, 15000);
+    submitProgress();              // 못 보낸 값이 남아 있으면 여기서 다시 올라간다
+  }
+  $('rankBtn').addEventListener('click', openRank);
+  $('nickSave').addEventListener('click', saveNick);
+  $('rankBack').addEventListener('click', function(){
+    sfx.pick();
+    $('rankSheet').classList.remove('on');
+    rankUp();                      // 창이 닫혔으니 타이머도 선다(rankUp 이 그 일을 한다)
+  });
+  $('nickIn').addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); saveNick(); }
+  });
+
+  // ── 판 안내 ──────────────────────────────────────────────────
+  // ★ 판을 고르면 목표를 한 번 보여 주고 들어간다.
+  // '다시 하기' 는 거치지 않는다 — 방금 그 판을 막 본 사람에게 같은 화면을 다시 보이면 마찰이다.
+  // '다음 판' 은 새 목표라 거친다. 끝 화면에서 바로 판으로 넘어가면 뭘 모을지 모른 채 시작한다.
+  var introIdx = -1;
+  function showIntro(idx){
+    if(idx < 0 || idx >= STAGES.length) return;
+    introIdx = idx;
+    var st = STAGES[idx];
+    $('introTitle').textContent = t('introTitle', { n: st.n });
+    $('introGoals').innerHTML = needHtml(st.goal);
+    $('introMovesNum').textContent = st.moveCap;
+    $('introMovesLab').textContent = t('introMovesLab');
+    $('introBest').textContent = PROG.m[st.n] ? t('bestMoves', { n: PROG.m[st.n] }) : '';
+    $('goBtn').textContent = t('introGo');
+    $('introBackBtn').textContent = t('pick');
+    paused = true;                      // 뒤 보드로 키보드가 새지 않게 한다(keydown 첫 줄이 본다)
+    $('homeSheet').classList.remove('on');
+    $('overSheet').classList.remove('on');
+    $('introSheet').classList.add('on');
+    try{ $('goBtn').focus(); }catch(e){}  // Enter·Space 가 바로 시작이 된다
+  }
+
+  // ── 판 시작·끝 ────────────────────────────────────────────────
+  function startRound(idx, seed){
+    if(idx === undefined) idx = stageIdx;
+    if(idx < 0 || idx >= STAGES.length) return;
+    stageIdx = idx;
+    // 검사는 시드를 준다 — 간헐 실패를 재현할 수 있어야 한다
+    if(seed === undefined) seed = (Math.random() * 0x7fffffff) | 0;
+    G = C.newGame(seed, { stage: STAGES[idx] });
+    overShown = false; bornCount = 0; wasLow = false;
+    SND.bgmScene('play');
+    layoutSize(); layoutAll();
+    $('stageNum').firstChild.nodeValue = STAGES[idx].n;
+    paintMoves(); paintGoals();
+    fxList.length = 0; fxLog.length = 0;
+    selected = -1; cursor = -1;
+    $('homeSheet').classList.remove('on');
+    $('overSheet').classList.remove('on');
+    $('introSheet').classList.remove('on');
+    paused = false; shuffling = false;
+  }
+  function endRound(){
+    if(overShown) return;
+    if(script) return;                 // 마지막 수의 연쇄는 끝까지 계산한다(규칙 7)
+    overShown = true;
+    paused = true;
+    var st = STAGES[stageIdx], c = G.state.collect;
+    if(G.cleared){ sfx.win(); SND.bgmScene('win'); }
+    else { sfx.lose(); SND.bgmScene(''); }
+    $('overTitle').textContent = G.cleared ? t('clear') : t('fail');
+    $('overGoals').innerHTML = goalHtml(c);
+    $('stMoves').textContent = G.moves;
+    $('stChain').textContent = G.maxChain;
+    $('stSpec').textContent = bornCount;
+    if(G.cleared){
+      if(PROG.c.indexOf(st.n) < 0) PROG.c.push(st.n);
+      var prev = PROG.m[st.n];
+      if(!prev || G.moves < prev) PROG.m[st.n] = G.moves;
+      saveProg();
+      submitProgress();        // 깨는 즉시 랭킹에 올린다. 최고 판을 경신했을 때만 실제로 나간다
+      $('overNote').textContent = (PROG.m[st.n] < G.moves)
+        ? t('bestMoves', { n: PROG.m[st.n] })
+        : t('cleanMoves', { n: G.moves });
+    } else {
+      // '아깝게' 는 남은 개수 합이 2 이하일 때만. '목표의 90%' 기준은 54~84% 가 걸려 쓸모가 없다.
+      $('overNote').textContent = C.goalLeft(c) <= 2 ? t('close') : '';
+    }
+    $('nextBtn').style.display = (G.cleared && stageIdx + 1 < STAGES.length) ? '' : 'none';
+    $('overSheet').classList.add('on');
+  }
+
+  // ── 버튼 ─────────────────────────────────────────────────────
+  $('stageList').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('.stbtn') : null;
+    if(!b) return;
+    showIntro(+b.getAttribute('data-i'));
+  });
+  $('goBtn').addEventListener('click', function(){ sfx.pick(); startRound(introIdx); });
+  $('introBackBtn').addEventListener('click', goHome);
+  $('againBtn').addEventListener('click', function(){ startRound(stageIdx); });
+  $('nextBtn').addEventListener('click', function(){ showIntro(stageIdx + 1); });
+  $('homeBtn').addEventListener('click', goHome);
+  $('quitBtn').addEventListener('click', goHome);
+  function goHome(){
+    snapMove();
+    paused = true;
+    SND.bgmScene('home');
+    $('overSheet').classList.remove('on');
+    $('introSheet').classList.remove('on');
+    $('homeSheet').classList.add('on');
+    paintStages();
+    paintSnd();
+  }
+
+  // ── 말 입히기 ────────────────────────────────────────────────
+  function paintLang(){
+    $('stageLab').textContent = t('stage');
+    $('movesLab').textContent = t('movesLeft');
+    $('againBtn').textContent = t('again');
+    $('nextBtn').textContent = t('next');
+    $('homeBtn').textContent = t('pick');
+    $('homeDesc').innerHTML = t('desc');
+    $('demoNote').textContent = t('demo');
+    $('stMovesLab').textContent = t('moves');
+    $('stChainLab').textContent = t('chain');
+    $('stSpecLab').textContent = t('spec');
+    $('rankBtn').textContent = t('rank');   // 홈에 늘 보이는 버튼이다 — 여기서 안 덮으면 빈 칸이 된다
+    // ★ 아래 셋은 화면 어디서도 다시 그려지지 않는 자리다 — 여기서 안 덮으면 en 에 한글이 남는다.
+    // ✕ 는 글자가 없는 아이콘이라 읽어 주는 이름이 유일한 설명이고, 바닥 줄은 면책 문구다.
+    // 바닥 줄의 ' · ' 는 구분자라 말에 넣지 않는다 — 문자열 끝 공백은 눈에 안 보여 실수를 부른다.
+    $('shuf').firstChild.nodeValue = t('shuffling');   // 숨어 있어도 초기값이 한글이면 안 된다
+    $('quitBtn').setAttribute('aria-label', t('pick'));
+    $('foot').firstChild.nodeValue = t('foot') + ' \u00b7 ';
+    $('hubLink').textContent = t('hub');
+    document.documentElement.lang = lang;
+  }
+
+  // ── 소리 설정 ────────────────────────────────────────────────
+  function paintSnd(){
+    var mk = function(k, on, icon, label){
+      return '<button class="sndbtn' + (on ? '' : ' off') + '" data-s="' + k + '"' +
+        ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + label + '">' +
+        '<b>' + icon + '</b>' + label + '<small>' + t(on ? 'on' : 'off') + '</small></button>';
+    };
+    $('sndRow').innerHTML =
+      mk('sfx', !SND.isMuted(), '\uD83D\uDD0A', t('sfx')) +
+      mk('bgm', SND.isBgmOn(), '\uD83C\uDFB5', t('bgm')) +
+      // 진동은 안드로이드만 된다 — 아이폰·PC 에서는 눌러도 아무 일이 없으므로 버튼을 아예 숨긴다
+      (SND.canVib ? mk('vib', SND.isVibOn(), '\uD83D\uDCF3', t('vib')) : '');
+  }
+  $('sndRow').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-s]') : null;
+    if(!b) return;
+    var k = b.getAttribute('data-s');
+    if(k === 'sfx') SND.setSound(SND.isMuted());
+    else if(k === 'bgm') SND.setBgm(!SND.isBgmOn());
+    else if(k === 'vib') SND.setVib(!SND.isVibOn());
+    paintSnd();                               // 눌린 결과를 바로 보이게 다시 그린다
+    if(k !== 'bgm' && !SND.isMuted()) sfx.pick();
+  });
+
+  // ── 시작 ─────────────────────────────────────────────────────
+  layoutSize();
+  lastW = elBoard.clientWidth;
+  paintLang();
+  paintStages();
+  paintSnd();
+  SND.bgmScene('home');                       // 첫 터치에 bgmWake 가 실제로 켠다
+  rafId = requestAnimationFrame(frame);
+
+  // 검사용 창구 — 시계와 내부를 들여다본다(구상 §14)
+  window.__pang = {
+    core: C,
+    get game(){ return G; },
+    get script(){ return script; },
+    get handles(){ return handles; },
+    fxLog: fxLog,
+    get fxList(){ return fxList; },
+    snapMove: snapMove,
+    doSwap: doSwap,
+    doTap: doTap,
+    start: startRound,
+    stages: STAGES,
+    get stageIdx(){ return stageIdx; },
+    get prog(){ return PROG; },
+    get collect(){ return G && G.state.collect; },
+    get born(){ return bornCount; },
+    cellAt: cellAt,
+    layoutAll: layoutAll,
+    // 검사용 — 터지는 중인 장식은 여기서 이미 빠졌다. 보드에 살아 있는 타일의 노드만 들어 있다.
+    get nodes(){ return nodes; },
+    get cell(){ return CELL; },
+    get selected(){ return selected; },
+    get cursor(){ return cursor; },
+    get seed(){ return G && G.state.seed; },
+    get paused(){ return paused; },
+    get shuffling(){ return shuffling; },
+    setPaused: function(v){ paused = !!v; },
+    setReduced: function(v){ reduced = !!v; },
+    sound: SND,
+    // 검사 전용 — 대본을 '연출 경로 그대로' 끝까지 돌린다.
+    // snapMove 는 applyStep 만 불러 burst 를 건너뛰므로(연출 생략이 그 목적이다)
+    // 소리·파티클이 제때 울렸는지는 이쪽으로만 잴 수 있다.
+    pumpScript: function(){
+      var guard = 0;
+      while(script && guard++ < 300){ clearTimeout(script.timer); stepTick(); }
+    },
+    paintSnd: paintSnd,
+    rank: RANK,                    // 검사가 live 를 껐다 켜며 제출 길을 밟는다
+    cleared: cleared
+  };
+})();
+</script>
+</body>
+</html>
