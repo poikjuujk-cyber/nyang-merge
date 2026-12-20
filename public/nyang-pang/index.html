@@ -10,7 +10,7 @@
   :root{
     --bg:#f7e3c8; --ink:#5a4636; --ink2:#8a7560;
     --cell:#e2c79e; --cellsel:#f2dcb6; --board:#d8b98a;
-    --accent:#e8905a; --accent2:#f2b06a; --good:#7fb069; --warn:#d9534f;
+    --accent:#e8905a; --accent2:#f2b06a; --good:#557f43; --warn:#d9534f;
     --card:#fffaf0;
     /* 수집품 아이콘 — 머리글 카운터와 타일 배지가 같은 그림을 쓴다 */
     /* ★ 수집품 — 흰 원 바탕에 올린다. 고양이 색이 여섯이라 바탕 없이는 어디선가 묻힌다. */
@@ -239,8 +239,12 @@
     cursor:pointer;font-weight:800;font-size:15px;line-height:1.05;position:relative
   }
   .stbtn small{display:block;font-weight:600;font-size:9.5px;color:var(--ink2);margin-top:2px}
+    /* 깬 판 — ★ 색은 재서 골랐다. 원래 #7fb069 에 흰 글씨는 대비 2.53, small 은 2.30 으로
+     기준(4.5)의 절반 남짓이었다. 밝은 곳에서 숫자가 흐려진다(12-20 측정).
+     색조는 그대로 두고 밝기만 내려 #557f43(흰 글씨 4.66) 으로 맞췄다.
+     small 의 .88 투명도는 거뒀다 — 그만큼 바탕과 섞여 더 어두워지고, 위계는 크기가 이미 준다. */
   .stbtn.clear{background:var(--good);color:#fff}
-  .stbtn.clear small{color:rgba(255,255,255,.88)}
+  .stbtn.clear small{color:#fff}
   .stbtn:active{transform:scale(.95)}
   /* 다음에 할 판 — 깨지 않은 첫 판. 서른 개 중에서 어디로 갈지 바로 보이게 한다. */
   .stbtn.next{box-shadow:0 0 0 2.5px var(--accent);background:#f7e6c8}
@@ -273,6 +277,21 @@
     font-variant-numeric:tabular-nums;line-height:1}
   #introMovesLab{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
   #introBest{min-height:18px;font-size:13px}
+  /* 무르기 — 보드 바로 아래. 머리글은 이미 넷이 들어차 자리가 없고,
+     되돌리는 동작은 보드 가까이 있어야 손이 간다. 자리는 늘 차지해 보드가 안 들썩인다. */
+  #undoRow{display:flex;gap:8px;justify-content:center;align-items:center;
+           min-height:30px;padding:1px 0 3px}
+  #undoRow button{border:0;border-radius:9px;background:var(--cell);color:var(--ink2);font-family:inherit;
+           padding:6px 16px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
+  #undoRow button:disabled{opacity:.35;cursor:default}
+  #undoRow button:active:not(:disabled){transform:scale(.96)}
+  /* 힌트 — .sel 이 ::after, .cur 가 ::before 를 이미 쓴다. 남은 것은 윤곽선이다. */
+  .tile.hint{outline:3px solid var(--accent);outline-offset:-2px;border-radius:10px;
+             animation:hintBlink .66s ease-in-out infinite}
+  @keyframes hintBlink{0%,100%{outline-color:rgba(232,144,90,.3)}50%{outline-color:rgba(232,144,90,1)}}
+  @media (prefers-reduced-motion: reduce){
+    .tile.hint{animation:none;outline-color:var(--accent)}
+  }
   #foot{font-size:11px;color:var(--ink2);text-align:center;padding:4px 0 2px;line-height:1.4}
   #foot a{color:var(--ink2)}
 </style>
@@ -316,6 +335,7 @@
     <canvas id="fx"></canvas>
     <div id="shuf">섞는 중<small id="shufSub"></small></div>
   </div>
+  <div id="undoRow"><button id="hintBtn" type="button">힌트</button><button id="undoBtn" type="button">무르기</button></div>
   <div id="foot">애니팡·위메이드플레이와 무관한 개인 제작 게임 · <a id="hubLink" href="https://jelly-arcade.pages.dev/">← 아케이드</a></div>
 </div>
 
@@ -323,6 +343,7 @@
   <h1>냥냥팡</h1>
   <p id="homeDesc"></p>
   <p id="progLine"></p>
+  <button class="big" id="resumeBtn" style="display:none"></button>
   <button class="big ghost" id="rankBtn"></button>
   <div id="stageList"></div>
   <div id="sndRow"></div>
@@ -363,7 +384,8 @@
     <div><b id="stSpec">0</b><span id="stSpecLab">특수</span></div>
   </div>
   <button class="big" id="nextBtn">다음 판</button>
-  <button class="big ghost" id="againBtn">다시 하기</button>
+  <button class="big ghost" id="againBtn">이 판 다시</button>
+  <button class="big ghost" id="newBtn">새 판으로</button>
   <button class="big ghost" id="homeBtn">판 고르기</button>
 </div></div>
 
@@ -709,6 +731,34 @@
       if (x + 1 < W && wouldMatch(board, i, idx(x + 1, y))) out.push([i, idx(x + 1, y)]);
       if (y + 1 < H && wouldMatch(board, i, idx(x, y + 1))) out.push([i, idx(x, y + 1)]);
     }
+    return out;
+  }
+  // 두면 **간식이 걷히는** 수만, **많이 걷히는 순서로** 추린다. 화면 힌트와 봇 측정이 쓴다.
+  // ★ 표준 매치3 힌트처럼 '둘 수 있는 아무 수' 를 비추면 안 된다 — 이 게임은 수확 0 인 수가
+  // 절반을 넘어서(실측 1판 72.5% · 2~5판 53~58%) 그런 조언은 수를 낭비시킨다.
+  // ★★ 그렇다고 '수확 있는 아무 수' 를 짚어도 안 된다. 그렇게 재 봤더니 30판 클리어율이
+  // 30.5% → 16.5% 로 **떨어졌다**(검토/힌트효과측정결과.json). 사람은 이미 큰 수확을 노리고
+  // 두는데 한 개짜리를 짚어 주면 하향 평준화되기 때문이다. 맨 앞이 가장 많이 걷히는 수다.
+  // 연쇄로 더 걷힐 수도 있지만 그건 예측이 아니라 운이다. 1차 매치만 본다.
+  // allMoves 와 같은 성격의 조회다 — 규칙을 바꾸지 않고 난수도 쓰지 않는다.
+  function markedMoves(board) {
+    var rank = [], mv = allMoves(board), i, j, a, b, t, cells, marks, tl;
+    for (i = 0; i < mv.length; i++) {
+      a = mv[i][0]; b = mv[i][1];
+      t = board[a]; board[a] = board[b]; board[b] = t;
+      cells = runCells(matchRuns(board));
+      marks = 0;
+      for (j = 0; j < cells.length; j++) {
+        tl = board[cells[j]];                 // ★ 교환된 상태에서 읽어야 맞다
+        if (tl && tl.mark) marks++;
+      }
+      t = board[a]; board[a] = board[b]; board[b] = t;
+      if (marks > 0) rank.push({ mv: mv[i], marks: marks, n: cells.length });
+    }
+    // 표식 수가 먼저, 같으면 터지는 칸 수. 동점은 좌상단부터 — 안정 정렬이라 결정적이다.
+    rank.sort(function (p, q) { return (q.marks - p.marks) || (q.n - p.n); });
+    var out = [];
+    for (i = 0; i < rank.length; i++) out.push(rank[i].mv);
     return out;
   }
   // ★ 교환할 수 있는 수가 없어도 터뜨릴 수 있는 특수가 있으면 막힘이 아니다(구상.md §6).
@@ -1230,7 +1280,7 @@
     mulberry32: mulberry32,
     idx: idx, xOf: xOf, yOf: yOf, adjacent: adjacent,
     matchRuns: matchRuns, matchAt: matchAt, runCells: runCells,
-    wouldMatch: wouldMatch, allMoves: allMoves, hasMove: hasMove,
+    wouldMatch: wouldMatch, allMoves: allMoves, markedMoves: markedMoves, hasMove: hasMove,
     clearCells: clearCells, refill: refill, mkTile: mkTile,
     kindForSize: kindForSize, compHoriz: compHoriz, clusters: clusters, birthCell: birthCell,
     blastCells: blastCells, expandSpecials: expandSpecials, hasSpecial: hasSpecial,
@@ -1256,6 +1306,9 @@
 // 같은 시드 위에서는 잡음까지 같이 고르게 된다(승자의 저주). 1200판의 1σ 는 약 1.4%p 다.
 //
 // goal 은 [츄르, 생선뼈, 우유, 털실공]. 0 인 종류는 그 판에 안 나오고 화면에도 안 뜬다.
+// avg 는 밑의 측정표에 있는 '깬 판 평균 수' 를 기계가 옮긴 값이다(12-20). 결과 화면에서
+// 플레이어의 최소 수와 견주는 잣대로만 쓴다 — 게임 규칙에는 들어가지 않는다.
+// 고칠 일이 있으면 표를 고치고 다시 추출한다. 데이터만 손으로 고치면 표와 어긋난다.
 // moveCap 은 목표 클리어율에서 역산한 값이고, release 는 마지막 수집품이 나오는 시점이다.
 //
 // 난이도 곡선은 1판 97% → 30판 33%, 여섯 판이 한 묶음이고 묶음 첫 판에서 한 번 쉬워지는 톱니다.
@@ -1301,36 +1354,36 @@
 (function (root) {
   'use strict';
   var STAGES = [
-    { n:  1, goal: [ 5,  0,  0,  0], moveCap: 32, release: 0.45 },
-    { n:  2, goal: [ 0,  7,  0,  0], moveCap: 24, release: 0.48 },
-    { n:  3, goal: [ 0,  0,  8,  0], moveCap: 22, release: 0.52 },
-    { n:  4, goal: [ 0,  0,  0,  9], moveCap: 24, release: 0.56 },
-    { n:  5, goal: [11,  0,  0,  0], moveCap: 25, release: 0.60 },
-    { n:  6, goal: [ 0, 12,  0,  0], moveCap: 26, release: 0.64 },
-    { n:  7, goal: [ 5,  0,  5,  0], moveCap: 30, release: 0.50 },
-    { n:  8, goal: [ 0,  6,  0,  6], moveCap: 31, release: 0.54 },
-    { n:  9, goal: [ 7,  6,  0,  0], moveCap: 26, release: 0.58 },
-    { n: 10, goal: [ 0,  0,  8,  7], moveCap: 22, release: 0.62 },
-    { n: 11, goal: [ 9,  0,  8,  0], moveCap: 22, release: 0.66 },
-    { n: 12, goal: [ 0, 10,  0,  9], moveCap: 26, release: 0.70 },
-    { n: 13, goal: [ 5,  0,  5,  4], moveCap: 28, release: 0.54 },
-    { n: 14, goal: [ 6,  5,  5,  0], moveCap: 29, release: 0.58 },
-    { n: 15, goal: [ 7,  0,  6,  6], moveCap: 27, release: 0.62 },
-    { n: 16, goal: [ 8,  7,  0,  6], moveCap: 22, release: 0.66 },
-    { n: 17, goal: [ 0,  8,  8,  7], moveCap: 20, release: 0.70 },
-    { n: 18, goal: [ 9,  0,  9,  8], moveCap: 21, release: 0.74 },
-    { n: 19, goal: [ 5,  4,  4,  3], moveCap: 22, release: 0.56 },
-    { n: 20, goal: [ 6,  5,  5,  4], moveCap: 24, release: 0.60 },
-    { n: 21, goal: [ 7,  6,  5,  5], moveCap: 23, release: 0.64 },
-    { n: 22, goal: [ 7,  7,  6,  6], moveCap: 21, release: 0.68 },
-    { n: 23, goal: [ 8,  8,  7,  7], moveCap: 18, release: 0.72 },
-    { n: 24, goal: [ 9,  8,  8,  8], moveCap: 19, release: 0.76 },
-    { n: 25, goal: [ 7,  6,  6,  6], moveCap: 20, release: 0.62 },
-    { n: 26, goal: [ 8,  7,  7,  7], moveCap: 16, release: 0.66 },
-    { n: 27, goal: [ 8,  8,  8,  7], moveCap: 17, release: 0.70 },
-    { n: 28, goal: [ 9,  9,  8,  8], moveCap: 18, release: 0.74 },
-    { n: 29, goal: [10,  9,  9,  9], moveCap: 19, release: 0.77 },
-    { n: 30, goal: [10, 10, 10,  9], moveCap: 19, release: 0.80 }
+    { n:  1, goal: [ 5,  0,  0,  0], moveCap: 32, release: 0.45, avg: 16.0 },
+    { n:  2, goal: [ 0,  7,  0,  0], moveCap: 24, release: 0.48, avg: 13.6 },
+    { n:  3, goal: [ 0,  0,  8,  0], moveCap: 22, release: 0.52, avg: 13.3 },
+    { n:  4, goal: [ 0,  0,  0,  9], moveCap: 24, release: 0.56, avg: 15.3 },
+    { n:  5, goal: [11,  0,  0,  0], moveCap: 25, release: 0.60, avg: 17.4 },
+    { n:  6, goal: [ 0, 12,  0,  0], moveCap: 26, release: 0.64, avg: 19.1 },
+    { n:  7, goal: [ 5,  0,  5,  0], moveCap: 30, release: 0.50, avg: 18.3 },
+    { n:  8, goal: [ 0,  6,  0,  6], moveCap: 31, release: 0.54, avg: 20.7 },
+    { n:  9, goal: [ 7,  6,  0,  0], moveCap: 26, release: 0.58, avg: 17.9 },
+    { n: 10, goal: [ 0,  0,  8,  7], moveCap: 22, release: 0.62, avg: 16.4 },
+    { n: 11, goal: [ 9,  0,  8,  0], moveCap: 22, release: 0.66, avg: 17.2 },
+    { n: 12, goal: [ 0, 10,  0,  9], moveCap: 26, release: 0.70, avg: 20.5 },
+    { n: 13, goal: [ 5,  0,  5,  4], moveCap: 28, release: 0.54, avg: 19.0 },
+    { n: 14, goal: [ 6,  5,  5,  0], moveCap: 29, release: 0.58, avg: 20.8 },
+    { n: 15, goal: [ 7,  0,  6,  6], moveCap: 27, release: 0.62, avg: 20.6 },
+    { n: 16, goal: [ 8,  7,  0,  6], moveCap: 22, release: 0.66, avg: 17.8 },
+    { n: 17, goal: [ 0,  8,  8,  7], moveCap: 20, release: 0.70, avg: 16.6 },
+    { n: 18, goal: [ 9,  0,  9,  8], moveCap: 21, release: 0.74, avg: 18.2 },
+    { n: 19, goal: [ 5,  4,  4,  3], moveCap: 22, release: 0.56, avg: 16.3 },
+    { n: 20, goal: [ 6,  5,  5,  4], moveCap: 24, release: 0.60, avg: 18.3 },
+    { n: 21, goal: [ 7,  6,  5,  5], moveCap: 23, release: 0.64, avg: 18.6 },
+    { n: 22, goal: [ 7,  7,  6,  6], moveCap: 21, release: 0.68, avg: 17.4 },
+    { n: 23, goal: [ 8,  8,  7,  7], moveCap: 18, release: 0.72, avg: 15.9 },
+    { n: 24, goal: [ 9,  8,  8,  8], moveCap: 19, release: 0.76, avg: 17.0 },
+    { n: 25, goal: [ 7,  6,  6,  6], moveCap: 20, release: 0.62, avg: 16.4 },
+    { n: 26, goal: [ 8,  7,  7,  7], moveCap: 16, release: 0.66, avg: 14.2 },
+    { n: 27, goal: [ 8,  8,  8,  7], moveCap: 17, release: 0.70, avg: 15.2 },
+    { n: 28, goal: [ 9,  9,  8,  8], moveCap: 18, release: 0.74, avg: 16.1 },
+    { n: 29, goal: [10,  9,  9,  9], moveCap: 19, release: 0.77, avg: 17.4 },
+    { n: 30, goal: [10, 10, 10,  9], moveCap: 19, release: 0.80, avg: 17.8 }
   ];
   if (typeof module !== 'undefined' && module.exports) module.exports = STAGES;
   else root.PangStages = STAGES;
@@ -1704,11 +1757,17 @@
   // ── 말 ────────────────────────────────────────────────────────
   var L = {
     ko:{ stage:'판', movesLeft:'남은 수', moves:'둔 수', chain:'최고 연쇄', spec:'특수',
-         next:'다음 판', again:'다시 하기', pick:'판 고르기',
+         next:'다음 판', again:'이 판 다시', againNew:'새 판으로', pick:'판 고르기',
          shuffling:'섞는 중', shufSub:'수는 쓰지 않아요',
          allDown:'간식은 다 내려왔어요',
          clear:'깼어요!', fail:'아쉬워요', close:'아깝다, 하나만 더였는데!',
          cleanMoves:'{n}수 만에 깼어요', bestMoves:'최소 {n}수',
+         vsFast:'평균보다 {n}수 빨라요', vsSlow:'평균보다 {n}수 느려요', vsSame:'딱 평균이에요',
+         failSeen:'간식 {n}개가 아직 판에 남아 있었어요', failSlow:'간식 {n}개는 내려오지도 않았어요',
+         failBarren:'{n}수가 간식 없이 지나갔어요', failUnused:'만든 특수 {n}개를 못 쓰고 끝났어요',
+         undo:'\u21b6 무르기', resume:'{n}판 이어하기', undone:'{n}수 \u2014 무른 판은 기록에 안 남아요',
+         hint:'\ud83d\udca1 힌트', hintNone:'먹을 수가 없어요',
+         avgMoves:'평균 {n}수',
          desc:'고양이 셋을 맞춰 터뜨리고<br>판마다 정해진 간식을 전부 모으세요.',
          sfx:'효과음', bgm:'배경음악', vib:'진동', on:'켬', off:'끔',
          progress:'{all}판 중 {done}판 깼어요',
@@ -1739,11 +1798,17 @@
          rankMineScore:'내 최고 {n}점 · 이름 {name}', rankNoneScore:'아직 최종판 기록이 없어요 · 이름 {name}',
          rankEmptyScore:'아직 아무도 없어요. 첫 기록을 세워 보세요!' },
     en:{ stage:'Stage', movesLeft:'Moves left', moves:'Moves used', chain:'Best chain', spec:'Specials',
-         next:'Next stage', again:'Retry', pick:'Pick a stage',
+         next:'Next stage', again:'Retry this board', againNew:'New board', pick:'Pick a stage',
          shuffling:'Shuffling', shufSub:'This costs no move',
          allDown:'No more treats will drop',
          clear:'Cleared!', fail:'So close', close:'Just one more!',
          cleanMoves:'Cleared in {n} moves', bestMoves:'Best {n} moves',
+         vsFast:'{n} faster than average', vsSlow:'{n} slower than average', vsSame:'right at average',
+         failSeen:'{n} treats were still on the board', failSlow:"{n} treats hadn't even dropped",
+         failBarren:'{n} moves collected nothing', failUnused:'{n} specials went unused',
+         undo:'\u21b6 Undo', resume:'Resume stage {n}', undone:'{n} moves \u2014 not recorded (undo used)',
+         hint:'\ud83d\udca1 Hint', hintNone:'No treat moves',
+         avgMoves:'Average {n}',
          desc:'Match three cats and collect<br>every treat the stage asks for.',
          sfx:'Sound', bgm:'Music', vib:'Vibrate', on:'on', off:'off',
          progress:'{done} of {all} stages cleared',
@@ -1806,6 +1871,137 @@
   if(!PROG.m) PROG.m = {};      // 판별 최소 수
   function saveProg(){ store('pang_prog_v1', JSON.stringify(PROG)); }
 
+  // 깬 판 수를 측정 평균과 견준다. stages.js 의 avg 는 '깬 판 평균 수' 로, 봇 1200판 측정값을
+  // 기계가 주석에서 옮긴 것이다. 소수 평균과 정수 수를 견주므로 반올림한다 —
+  // 1수 안쪽 차이를 '빨랐다/느렸다' 로 말하면 잣대가 아니라 잡음이 된다.
+  function vsAvg(st, moves){
+    if(!st || !st.avg) return '';
+    var d = Math.round(st.avg - moves);
+    if(d > 0) return t('vsFast', { n: d });
+    if(d < 0) return t('vsSlow', { n: -d });
+    return t('vsSame');
+  }
+
+  // ── 이어하기와 무르기 ────────────────────────────────────────
+  function mkGame(idx, seed){
+    return idx === END_I ? C.newGame(seed, { moves: ENDLESS.moves })
+                         : C.newGame(seed, { stage: STAGES[idx] });
+  }
+  // 둔 수를 그대로 다시 둔다. 성공하면 통계를, 실패하면 null 을 돌려준다 —
+  // ★ 어긋나면(저장이 옛 판 데이터이거나 목록이 상했다) 되살리지 **않는다**.
+  // 반쯤 맞는 판은 깨끗한 새 판보다 나쁘다.
+  function replayInto(g, log){
+    var st = { born: 0, fired: 0, barren: 0 }, i, j, m, r, got;
+    for(i = 0; i < log.length; i++){
+      m = log[i];
+      if(!m || !m.length) return null;
+      r = (m.length === 1) ? C.playTap(g, m[0]) : C.play(g, m[0], m[1]);
+      if(!r || !r.ok) return null;
+      got = 0;
+      for(j = 0; j < r.steps.length; j++){
+        st.born += (r.steps[j].births || []).length;
+        st.fired += (r.steps[j].fired || []).length;
+        got += (r.steps[j].got || []).length;
+      }
+      if(got === 0) st.barren++;
+    }
+    return st;
+  }
+  function saveResume(){
+    // 아직 한 수도 안 뒀거나 끝난 판은 되살릴 것이 없다.
+    if(!G || G.over || !moveLog.length){ store('pang_resume', ''); return; }
+    store('pang_resume', JSON.stringify({
+      i: stageIdx, seed: G.state.seed, log: moveLog, u: undoLeft, uu: usedUndo ? 1 : 0
+    }));
+  }
+  function loadResume(){
+    try{
+      var v = JSON.parse(store('pang_resume') || 'null');
+      if(!v || typeof v !== 'object' || !v.log || !v.log.length) return null;
+      if(v.i !== END_I && (v.i < 0 || v.i >= STAGES.length)) return null;
+      return v;
+    }catch(e){ return null; }
+  }
+  function clearResume(){ store('pang_resume', ''); }
+  // 마지막 한 수를 빼고 판을 다시 세운다. 구상이 '헛스와이프가 수를 먹는 것' 을
+  // 가장 피해야 할 사고로 꼽았다 — 그 구제다. 난이도 완화가 아니라서 한 판에 한 번이다.
+  function doUndo(){
+    if(!G || G.over || paused || shuffling || script) return;
+    if(undoLeft <= 0 || !moveLog.length) return;
+    sfx.pick();
+    startRound(stageIdx, G.state.seed,
+               { log: moveLog.slice(0, -1), undoLeft: undoLeft - 1, usedUndo: true });
+  }
+  // ── 힌트 ─────────────────────────────────────────────────────
+  // core 에 allMoves 가 처음부터 있었는데 화면이 한 번도 안 불렀다. 특수 미리보기 때와 같은 꼴이다.
+  // 비추는 것은 **간식이 걷히는 수**뿐이다(markedMoves) — 아무 수나 비추면 수를 낭비시킨다.
+  var hintTimer = 0, hintLabel = 0;
+  function clearHint(){
+    clearTimeout(hintTimer);
+    var els = $('tiles').querySelectorAll('.hint'), i;
+    for(i = 0; i < els.length; i++) els[i].classList.remove('hint');
+  }
+  function showHint(){
+    if(!G || G.over || paused || shuffling || script) return;
+    clearHint();
+    var mv = C.markedMoves(G.board);
+    if(!mv.length){
+      // ★ 이건 '힌트가 없다' 가 아니라 그 자체로 쓸모 있는 정보다 —
+      // 지금은 간식을 걷을 수가 없으니 판을 갈아엎을 수를 찾아야 한다는 뜻이다.
+      sfx.nope();
+      var b = $('hintBtn');
+      b.textContent = t('hintNone');
+      clearTimeout(hintLabel);
+      hintLabel = setTimeout(function(){ b.textContent = t('hint'); }, 1800);
+      return;
+    }
+    sfx.pick();
+    // ★ markedMoves 는 많이 걷히는 순이다. 맨 앞을 짚는다 —
+    // 무작위로 짚으면 오히려 해롭다는 게 측정으로 나왔다(검토/힌트효과측정결과.json).
+    var pick = mv[0], j, tl, el;
+    for(j = 0; j < 2; j++){
+      tl = G.board[pick[j]];
+      el = tl && nodes[tl.id];
+      if(el) el.classList.add('hint');
+    }
+    hintTimer = setTimeout(clearHint, 2600);
+  }
+  function paintHint(){
+    var b = $('hintBtn');
+    if(!b) return;
+    b.disabled = !G || G.over || !!script || shuffling;
+  }
+  function paintUndo(){
+    var b = $('undoBtn');
+    if(!b) return;
+    // 최종판은 점수전이다 — 무르기를 주면 점수 랭킹이 무너진다.
+    if(!G || G.endless){ b.style.display = 'none'; return; }
+    b.style.display = '';
+    b.disabled = undoLeft <= 0 || !moveLog.length || G.over || !!script;
+    b.textContent = t('undo');
+  }
+
+  // 진 이유를 **하나만** 고른다. 넷을 다 쏟으면 아무것도 안 읽힌다.
+  // 재료는 전부 core 대본에서 온다 — 엔진은 한 줄도 안 바뀐다. 보상이 아니라 정보라
+  // 예산제와도 안 부딪힌다. 순서는 '다음 판에 바꿀 수 있는 것' 이 앞이다.
+  function failNote(c){
+    if(!c) return '';
+    var left = C.goalLeft(c);
+    if(left <= 2) return t('close');          // 아깝게 진 것이 먼저다
+    // ★ 같은 패배라도 '덜 내려왔다' 와 '있는데 못 찾았다' 는 완전히 다른 교훈이다.
+    // 지금껏 화면이 둘을 구분하지 않아 '아쉬워요' 한 마디로 뭉갰다.
+    var onBoard = 0, i, tl;
+    for(i = 0; i < C.N; i++){ tl = G.board[i]; if(tl && tl.mark) onBoard++; }
+    if(onBoard >= 3) return t('failSeen', { n: onBoard });
+    var notYet = c.total - c.placed;
+    if(notYet > 0) return t('failSlow', { n: notYet });
+    // 헛수가 절반을 넘으면 그게 진짜 이유다(실측: 1판 72%, 2~5판 53~58%)
+    if(STAT.barren * 2 > G.moves) return t('failBarren', { n: STAT.barren });
+    var unused = STAT.born - STAT.fired;
+    if(unused >= 2) return t('failUnused', { n: unused });
+    return '';
+  }
+
   // ── 최종판(31판) — 50수 점수전 ────────────────────────────────
   // STAGES 에 넣지 않는다. 넣으면 cleared() 가 31 을 세어 깬 판 수 랭킹(상한 30)에서 거절된다.
   var ENDLESS = { n: 31, moves: 50 };
@@ -1837,7 +2033,13 @@
   var handles = [];      // 돌고 있는 애니 손잡이. 타일당 하나.
   var script = null;     // 재생 중인 대본 {steps, i, timer}
   var paused = true, overShown = false;
-  var stageIdx = 0, bornCount = 0;
+  // 결과 화면이 '왜 졌는지' 말하는 재료. 한 판 동안 쌓고 startRound 가 지운다.
+  var stageIdx = 0, STAT = { born: 0, fired: 0, barren: 0 };
+  // ── 둔 수 목록 — 재현의 재료 ────────────────────────────────
+  // core 는 결정적이다(판 안에 난수가 없다). 그래서 **시드와 둔 수만** 있으면 판이
+  // 그대로 되살아난다 — 보드도 예산도 저장할 필요가 없다.
+  // 이탈 보호가 이 위에 서고, 무르기는 '마지막 하나를 빼고 다시 두기' 라 거저 따라온다.
+  var moveLog = [], undoLeft = 0, usedUndo = false;
   var selected = -1;     // 집은 칸(탭-탭·키보드 공통)
   var cursor = -1;       // 키보드 커서. 집은 것과 다르다 — 섞으면 방향키 한 번에 교환이 된다.
   var reduced = false;
@@ -2301,6 +2503,11 @@
        + '<small>' + (open ? (eb ? eb.toLocaleString() : t('endSub')) : t('endLockShort')) + '</small></button>';
     $('stageList').innerHTML = h;
     $('progLine').textContent = t('progress', { done: cleared, all: STAGES.length });
+    // 이어하기 — 나가기 전 판이 남아 있으면 목록 위에 띄운다. 판 목록을 뒤지게 하지 않는다.
+    var rz = loadResume(), rb = $('resumeBtn');
+    if(rz){ rb.style.display = '';
+            rb.textContent = t('resume', { n: rz.i === END_I ? ENDLESS.n : STAGES[rz.i].n }); }
+    else rb.style.display = 'none';
     // 다음 판이 스크롤 밖이면 보이게 끌어온다
     var nb = nextI >= 0 ? $('stageList').children[nextI] : null;
     if(nb && nb.scrollIntoView) nb.scrollIntoView({ block: 'nearest' });
@@ -2309,6 +2516,7 @@
   // ── 한 수 ────────────────────────────────────────────────────
   function doSwap(a, b){
     snapMove();                       // 첫 줄. 무조건.
+    clearHint();
     if(!G || G.over || paused || shuffling) return;
     clearSel();
     var r = C.play(G, a, b);
@@ -2318,24 +2526,35 @@
     }
     swapAnim(a, b);
     sfx.swap();
-    countBirths(r);
-    paintMoves(); paintGoals();
+    moveLog.push([a, b]);
+    countStep(r);
+    paintMoves(); paintGoals(); paintUndo(); paintHint();
     script = { steps:r.steps, i:0, timer:0, swept:r.swept };
     script.timer = setTimeout(stepTick, reduced ? 0 : Math.max(MS.floor, MS.swap - MS.lap));
   }
   // 집은 특수를 다시 탭해 터뜨린다 — 한 수를 쓴다.
   function doTap(i){
     snapMove();
+    clearHint();
     if(!G || G.over || paused || shuffling) return;
     var r = C.playTap(G, i);
     if(!r.ok) return;
-    countBirths(r);
-    paintMoves(); paintGoals();
+    moveLog.push([i]);
+    countStep(r);
+    paintMoves(); paintGoals(); paintUndo(); paintHint();
     script = { steps:r.steps, i:0, timer:0, swept:r.swept };
     script.timer = setTimeout(stepTick, reduced ? 0 : MS.floor);
   }
-  function countBirths(r){
-    for(var i=0;i<r.steps.length;i++) bornCount += (r.steps[i].births || []).length;
+  // 한 수가 남긴 것을 센다. 대본을 한 번 훑는 김에 셋을 같이 센다 —
+  // 만든 특수 · 터뜨린 특수 · 간식을 하나도 못 건진 수.
+  function countStep(r){
+    var got = 0, i;
+    for(i=0;i<r.steps.length;i++){
+      STAT.born += (r.steps[i].births || []).length;
+      STAT.fired += (r.steps[i].fired || []).length;
+      got += (r.steps[i].got || []).length;
+    }
+    if(got === 0) STAT.barren++;
   }
   function swapAnim(a, b){
     // play 가 이미 두 칸을 바꿔 놨다. a 에 있던 타일은 지금 b 에 있다.
@@ -2833,7 +3052,10 @@
     $('introGoals').innerHTML = needHtml(st.goal);
     $('introMovesNum').textContent = st.moveCap;
     $('introMovesLab').textContent = t('introMovesLab');
-    $('introBest').textContent = PROG.m[st.n] ? t('bestMoves', { n: PROG.m[st.n] }) : '';
+    // 내 기록과 평균을 나란히 둔다 — 깨기 전부터 겨눌 자리가 생긴다.
+    var ib = PROG.m[st.n] ? t('bestMoves', { n: PROG.m[st.n] }) : '';
+    if(st.avg) ib += (ib ? ' \u00b7 ' : '') + t('avgMoves', { n: st.avg.toFixed(1) });
+    $('introBest').textContent = ib;
     $('goBtn').textContent = t('introGo');
     $('introBackBtn').textContent = t('pick');
     paused = true;                      // 뒤 보드로 키보드가 새지 않게 한다(keydown 첫 줄이 본다)
@@ -2844,20 +3066,40 @@
   }
 
   // ── 판 시작·끝 ────────────────────────────────────────────────
-  function startRound(idx, seed){
+  // resume = { log, undoLeft, usedUndo } — 둔 수를 다시 두어 판을 되살린다.
+  function startRound(idx, seed, resume){
     if(idx === undefined) idx = stageIdx;
     if(idx !== END_I && (idx < 0 || idx >= STAGES.length)) return;
     if(idx === END_I && !endlessOpen()) return;
     stageIdx = idx;
     // 검사는 시드를 준다 — 간헐 실패를 재현할 수 있어야 한다
     if(seed === undefined) seed = (Math.random() * 0x7fffffff) | 0;
-    G = idx === END_I ? C.newGame(seed, { moves: ENDLESS.moves })
-                      : C.newGame(seed, { stage: STAGES[idx] });
-    overShown = false; bornCount = 0; wasLow = false;
+    G = mkGame(idx, seed);
+    moveLog = [];
+    STAT.born = 0; STAT.fired = 0; STAT.barren = 0;
+    undoLeft = (idx === END_I) ? 0 : 1;      // 최종판은 점수전이라 무르기가 없다
+    usedUndo = false;
+    clearResume();
+    // ★ `resume.log.length` 로 들어오면 안 된다 — **첫 수를 물리면 목록이 빈 배열**이고,
+    // 그러면 아래가 통째로 건너뛰어져 undoLeft 가 1 로 되돌아간다(= 무한 무르기).
+    // 12-20 에 실제로 그렇게 만들어 놓고 띄워 보고서야 알았다. resume 이 있으면 늘 세운다.
+    if(resume){
+      var log = resume.log || [];
+      var re = log.length ? replayInto(G, log) : { born: 0, fired: 0, barren: 0 };
+      if(re){
+        moveLog = log.slice();
+        STAT.born = re.born; STAT.fired = re.fired; STAT.barren = re.barren;
+        undoLeft = resume.undoLeft || 0;
+        usedUndo = !!resume.usedUndo;
+      } else {
+        G = mkGame(idx, seed);               // 어긋났다 — 깨끗한 새 판으로 간다
+      }
+    }
+    overShown = false; wasLow = false;
     SND.bgmScene('play');
     layoutSize(); layoutAll();
     $('stageNum').firstChild.nodeValue = idx === END_I ? ENDLESS.n : STAGES[idx].n;
-    paintMoves(); paintGoals();
+    paintMoves(); paintGoals(); paintUndo(); paintHint();
     fxList.length = 0; fxLog.length = 0;
     selected = -1; cursor = -1;
     $('homeSheet').classList.remove('on');
@@ -2870,6 +3112,9 @@
     if(script) return;                 // 마지막 수의 연쇄는 끝까지 계산한다(규칙 7)
     overShown = true;
     paused = true;
+    clearResume();        // 끝난 판은 되살릴 것이 없다
+    clearHint();
+    paintUndo(); paintHint();
     // ── 최종판 — 이기고 지는 것이 없다. 점수만 남는다 ──
     if(G.endless){
       var sc = G.score, prevBest = endlessBest(), isNew = sc > prevBest;
@@ -2881,9 +3126,10 @@
       $('overNote').textContent = isNew ? t('endNew') : t('endBest', { n: prevBest.toLocaleString() });
       $('stMoves').textContent = G.moves;
       $('stChain').textContent = G.maxChain;
-      $('stSpec').textContent = bornCount;
+      $('stSpec').textContent = STAT.born;
       submitEndless();                 // 자기 최고점을 경신했을 때만 실제로 나간다
       $('nextBtn').style.display = 'none';
+      $('newBtn').style.display = 'none';      // 최종판의 '한 판 더' 가 이미 새 판이다
       $('againBtn').textContent = t('endAgain');
       $('overSheet').classList.add('on');
       return;
@@ -2896,20 +3142,30 @@
     $('overGoals').innerHTML = goalHtml(c);
     $('stMoves').textContent = G.moves;
     $('stChain').textContent = G.maxChain;
-    $('stSpec').textContent = bornCount;
+    $('stSpec').textContent = STAT.born;
     if(G.cleared){
       if(PROG.c.indexOf(st.n) < 0) PROG.c.push(st.n);
+      // 무른 판은 최소 수 기록에서 뺀다 — 한 수를 물리고 세운 기록은 같은 잣대가 아니다.
+      // 깬 판 수(랭킹)는 그대로 센다. 무르기는 실수 구제지 난이도 완화가 아니다.
       var prev = PROG.m[st.n];
-      if(!prev || G.moves < prev) PROG.m[st.n] = G.moves;
+      if(!usedUndo && (!prev || G.moves < prev)) PROG.m[st.n] = G.moves;
       saveProg();
       submitProgress();        // 깨는 즉시 랭킹에 올린다. 최고 판을 경신했을 때만 실제로 나간다
-      $('overNote').textContent = (PROG.m[st.n] < G.moves)
-        ? t('bestMoves', { n: PROG.m[st.n] })
-        : t('cleanMoves', { n: G.moves });
+      // 기록(최소 수)과 잣대(평균 대비)는 다른 것을 말한다 — 둘을 한 줄에 함께 둔다.
+      var line = usedUndo ? t('undone', { n: G.moves })
+        : (PROG.m[st.n] < G.moves)
+          ? t('bestMoves', { n: PROG.m[st.n] })
+          : t('cleanMoves', { n: G.moves });
+      var vs = vsAvg(st, G.moves);
+      $('overNote').textContent = vs ? line + ' · ' + vs : line;
     } else {
       // '아깝게' 는 남은 개수 합이 2 이하일 때만. '목표의 90%' 기준은 54~84% 가 걸려 쓸모가 없다.
-      $('overNote').textContent = C.goalLeft(c) <= 2 ? t('close') : '';
+      // 그 밖에는 진 이유를 하나 골라 말해 준다 — 30판 클리어율이 33% 라 지는 게 기본값이다.
+      $('overNote').textContent = failNote(c);
     }
+    // '새 판으로' 는 졌을 때만 낸다. 깨고 나서 같은 판을 새 시드로 받을 이유가 없고,
+    // 깬 판에서 다시 하는 유일한 동기는 최소 수 경신이라 그건 '이 판 다시' 쪽이다.
+    $('newBtn').style.display = G.cleared ? 'none' : '';
     var toEnd = G.cleared && stageIdx + 1 >= STAGES.length && endlessOpen();
     $('nextBtn').style.display = (G.cleared && stageIdx + 1 < STAGES.length) || toEnd ? '' : 'none';
     $('nextBtn').textContent = toEnd ? t('endTitle') : t('next');
@@ -2938,7 +3194,29 @@
   });
   $('goBtn').addEventListener('click', function(){ sfx.pick(); startRound(introIdx); });
   $('introBackBtn').addEventListener('click', goHome);
-  $('againBtn').addEventListener('click', function(){ startRound(stageIdx); });
+  // ★ '이 판 다시' 는 **같은 시드**다. 12-20 측정 전까지 여기가 시드를 안 넘겨
+  // 다시 하기가 매번 새 판이었고, 그래서 최적 전략이 '어려운 판 버리고 리롤' 이었다
+  // (30판에서 시드 간 클리어 난이도가 3~4배 벌어진다).
+  // 최종판만 예외다 — 자유 시드 최고점이라 '한 판 더' 가 늘 새 판이어야 한다.
+  $('againBtn').addEventListener('click', function(){
+    startRound(stageIdx, (G && G.endless) ? undefined : (G && G.state.seed));
+  });
+  // 영영 안 풀리는 판(측정상 150 중 1)에서 스스로 빠져나갈 길. 늘 새 시드다.
+  $('newBtn').addEventListener('click', function(){ startRound(stageIdx); });
+  $('undoBtn').addEventListener('click', doUndo);
+  $('hintBtn').addEventListener('click', showHint);
+  $('resumeBtn').addEventListener('click', function(){
+    var r = loadResume();
+    if(!r) { paintStages(); return; }
+    sfx.pick();
+    startRound(r.i, r.seed, { log: r.log, undoLeft: r.u, usedUndo: !!r.uu });
+  });
+  // 탭을 떠날 때도 남긴다 — '판 고르기' 를 눌러 나가는 것만 이탈이 아니다.
+  // pagehide 는 모바일에서 안 올 때가 있어 visibilitychange 를 같이 쓴다.
+  window.addEventListener('pagehide', saveResume);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'hidden') saveResume();
+  });
   $('nextBtn').addEventListener('click', function(){
     // 30판을 깬 뒤의 '다음' 은 최종판이다 — 열린 줄 모르고 지나치지 않게 여기서 이어 준다
     showIntro(stageIdx + 1 >= STAGES.length ? END_I : stageIdx + 1);
@@ -2947,6 +3225,7 @@
   $('quitBtn').addEventListener('click', goHome);
   function goHome(){
     snapMove();
+    saveResume();        // 19판 하다 전화를 받아도 수가 날아가지 않게
     paused = true;
     SND.bgmScene('home');
     $('overSheet').classList.remove('on');
@@ -2961,6 +3240,9 @@
     $('stageLab').textContent = t('stage');
     $('movesLab').textContent = t('movesLeft');
     $('againBtn').textContent = t('again');
+    $('newBtn').textContent = t('againNew');
+    $('undoBtn').textContent = t('undo');
+    $('hintBtn').textContent = t('hint');
     $('nextBtn').textContent = t('next');
     $('homeBtn').textContent = t('pick');
     $('homeDesc').innerHTML = t('desc');
@@ -3039,7 +3321,19 @@
     get stageIdx(){ return stageIdx; },
     get prog(){ return PROG; },
     get collect(){ return G && G.state.collect; },
-    get born(){ return bornCount; },
+    get born(){ return STAT.born; },
+    get fired(){ return STAT.fired; },
+    get barren(){ return STAT.barren; },
+    get moveLog(){ return moveLog; },
+    get undoLeft(){ return undoLeft; },
+    get usedUndo(){ return usedUndo; },
+    doUndo: doUndo,
+    showHint: showHint,
+    clearHint: clearHint,
+    resumeData: loadResume,
+    saveResume: saveResume,
+    // 검사 전용 — 진 이유 분기 다섯은 한 판을 그냥 둬서는 다 만들어지지 않는다.
+    setStats: function(b, f, br){ STAT.born = b; STAT.fired = f; STAT.barren = br; },
     cellAt: cellAt,
     layoutAll: layoutAll,
     // 검사용 — 터지는 중인 장식은 여기서 이미 빠졌다. 보드에 살아 있는 타일의 노드만 들어 있다.
