@@ -134,6 +134,19 @@
   #rankMine{font-size:12.5px;color:var(--ink2);margin:9px 0 0;min-height:17px}
   #rankMsg{font-size:12.5px;color:var(--ink2);margin:9px 0 0;min-height:17px}
   #rankHow{font-size:12.5px;color:var(--ink2);margin:7px 0 0}
+  /* 랭킹 보기 둘 — 깬 판 수 · 최종판 점수. 켜진 탭 색은 #a85520(흰 글씨 대비 4.65). */
+  #rankTabs{display:flex;gap:6px;margin:9px 0 0}
+  .rtab{flex:1;border:0;border-radius:9px;background:var(--cell);color:var(--ink2);
+        padding:8px 0;font-weight:800;font-size:13px;cursor:pointer}
+  .rtab.on{background:#a85520;color:#fff}
+  .rtab:active{transform:scale(.97)}
+  /* 최종판 점수 — 머리글의 목표 자리(작게)와 결과 화면(크게)에서 같은 모양을 쓴다 */
+  .escore{text-align:center;line-height:1.05}
+  .escore b{display:block;font-size:20px;font-weight:900;color:var(--ink)}
+  .escore small{display:block;font-size:9.5px;font-weight:600;color:var(--ink2);margin-top:2px}
+  .escore.lg b{font-size:34px;color:#a85520}
+  .escore.lg small{font-size:11px}
+  .enddesc{font-size:13px;color:var(--ink2);line-height:1.5;margin:4px 0 0}
 
   /* ★ 간식을 먹으면 카운터로 날아간다 — 수의 절반 넘게 수확이 0 이라(측정 1판 72.5%),
      있을 때 티가 나야 한다. 점수 파티클이 하던 자리를 이것이 대신한다. */
@@ -231,6 +244,15 @@
   .stbtn:active{transform:scale(.95)}
   /* 다음에 할 판 — 깨지 않은 첫 판. 서른 개 중에서 어디로 갈지 바로 보이게 한다. */
   .stbtn.next{box-shadow:0 0 0 2.5px var(--accent);background:#f7e6c8}
+  /* 최종판(31) — 30판을 다 깨야 열린다. 목록 끝에서 한 줄을 통째로 써서 '여기가 끝' 임을 보인다.
+     ★ 색은 재서 골랐다(검토/색대비). --accent(#e8905a) 에 흰 글씨는 대비 2.45 로 미달이라
+     한 단계 어두운 #a85520 을 쓴다 — 흰 글씨 4.65 로 본문 기준까지 넘는다.
+     소제목도 흰색 그대로다. 반투명으로 흐리면 10px 에서 대비가 4.3 아래로 떨어진다. */
+  .stbtn.end{background:#a85520;color:#fff;grid-column:1/-1;margin-top:4px;font-size:14px}
+  .stbtn.end small{color:#fff;font-size:10px}
+  .stbtn.end.locked{background:#e3d5bf;color:#5a4d3b;cursor:default}
+  .stbtn.end.locked small{color:#5a4d3b}
+  .stbtn.end.locked:active{transform:none}
   #progLine{font-size:12px;font-weight:700;color:var(--ink2);text-align:center;margin:10px 0 0}
   /* 소리 설정은 판 고르기에만 둔다 — 판 화면 상단 줄은 375px 에서 카운터 넉 줄로 이미 꽉 찼다.
      한 번 정하면 거의 안 바꾸는 값이라 여기서 여는 것으로 충분하다. */
@@ -254,13 +276,13 @@
   #foot{font-size:11px;color:var(--ink2);text-align:center;padding:4px 0 2px;line-height:1.4}
   #foot a{color:var(--ink2)}
 </style>
-<meta name="description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판.">
+<meta name="description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판을 다 깨면 50수 점수전 최종판이 열려요.">
 <link rel="canonical" href="https://jelly-arcade.pages.dev/nyang-pang/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="jelly-arcade">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="냥냥팡">
-<meta property="og:description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판.">
+<meta property="og:description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판을 다 깨면 50수 점수전 최종판이 열려요.">
 <meta property="og:url" content="https://jelly-arcade.pages.dev/nyang-pang/">
 <meta property="og:image" content="https://jelly-arcade.pages.dev/nyang-pang/og.png?v=1">
 <meta property="og:image:secure_url" content="https://jelly-arcade.pages.dev/nyang-pang/og.png?v=1">
@@ -270,7 +292,7 @@
 <meta property="og:image:alt" content="냥냥팡 플레이 화면">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="냥냥팡">
-<meta name="twitter:description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판.">
+<meta name="twitter:description" content="같은 고양이를 셋 이상 맞춰 간식을 모으는 매치3 퍼즐. 정해진 수 안에 츄르·생선뼈·우유·털실공을 다 모으면 판을 깹니다. 30판을 다 깨면 50수 점수전 최종판이 열려요.">
 <meta name="twitter:image" content="https://jelly-arcade.pages.dev/nyang-pang/og.png?v=1">
 <meta name="theme-color" content="#f7e3c8">
 <link rel="icon" href="icon.png" type="image/png">
@@ -309,6 +331,7 @@
 
 <div class="sheet" id="rankSheet"><div class="card">
   <h2 id="rankTitle"></h2>
+  <div id="rankTabs"><button class="rtab" id="rankTabA"></button><button class="rtab" id="rankTabB"></button></div>
   <p id="rankHow"></p>
   <div class="nickrow">
     <label for="nickIn" id="nickLab"></label>
@@ -414,7 +437,10 @@
     RUN_5PLUS: 3.0,
     CASCADE_STEP: 0.25,     // 기울기 0.25 만이 '큰 매치 우위'와 '아래쪽 우위'를 동시에 양수로 둔다
     CASCADE_MAX: 3.0,
-    CAP: 4000000            // 잠정. 2단계 봇 실측 뒤 확정한다(구상.md §10-2)
+    // 12-20 확정 — '2단계 봇 실측 뒤' 라던 그 실측을 했다(검토/무한모드천장.js).
+    // 강한 봇 5,000판: 평균 297,015 · p99.9 474,750 · 최고 509,375. 그 약 2배로 잡는다.
+    // 합성이 없어 사람이 이 위로 가기 어렵다. DB 의 review_score·hard_max 와 같은 값이어야 한다.
+    CAP: 1000000
   };
 
   function runBonus(len) {
@@ -1039,7 +1065,15 @@
     if (opts && opts.stage) {
       g.stage = opts.stage;
       initCollect(state, g.board, opts.stage);
+      g.moveCap = opts.stage.moveCap;
       g.movesLeft = opts.stage.moveCap;
+    }
+    else if (opts && opts.moves) {
+      // 무한 모드(31판) — 수집품 없이 수만 제한한다. 끝나는 조건이 '수를 다 씀' 하나뿐이라
+      // cleared/failed 가 없다. 점수만 남는다.
+      g.endless = true;
+      g.moveCap = opts.moves;
+      g.movesLeft = opts.moves;
     }
     return g;
   }
@@ -1083,6 +1117,12 @@
         r.swept = sweepDone(c, g.board);
         if (g.movesLeft === 0) { g.failed = true; g.over = true; }
       }
+    }
+    else if (g.endless) {
+      // ★ 종료 판정은 여기 있어야 한다 — 화면에 두면 '논리가 진실, 화면이 따라간다'(구상 §5)가 깨진다.
+      // 이기고 지는 것이 없으므로 cleared·failed 를 세우지 않는다. 수를 다 쓰면 그냥 끝이다.
+      g.movesLeft = Math.max(0, g.moveCap - g.moves);
+      if (g.movesLeft === 0) g.over = true;
     }
     return r;
   }
@@ -1688,7 +1728,16 @@
          introTitle:'{n}판', introGo:'시작', introMovesLab:'쓸 수 있는 수', needMark:'{mark} {n}개',
          marks:['츄르','생선뼈','우유','털실공'],
          gotOf:'{mark} {goal}개 중 {got}개', allGot:'{mark} 다 모음',
-         demo:'30판이에요. 100판까지 늘릴 예정입니다.' },
+         demo:'30판이에요. 100판까지 늘릴 예정입니다.',
+         endTitle:'최종판', endSub:'50수 점수전', endLock:'30판을 모두 깨면 열려요',
+         endLockShort:'잠김', endDesc:'간식은 없어요. 50수 안에 점수를 최대한 올리세요.<br>큰 매치와 연쇄가 점수를 키웁니다.',
+         endScore:'점수', endBest:'최고 {n}점', endNoBest:'아직 기록이 없어요',
+         endOver:'50수 끝!', endNew:'\uD83C\uDF89 신기록!',
+         endAgain:'한 판 더', scoreN:'{n}점',
+         rankTabStage:'깬 판 수', rankTabScore:'최종판 점수',
+         rankHowScore:'최종판 한 판 최고 점수로 겨뤄요',
+         rankMineScore:'내 최고 {n}점 · 이름 {name}', rankNoneScore:'아직 최종판 기록이 없어요 · 이름 {name}',
+         rankEmptyScore:'아직 아무도 없어요. 첫 기록을 세워 보세요!' },
     en:{ stage:'Stage', movesLeft:'Moves left', moves:'Moves used', chain:'Best chain', spec:'Specials',
          next:'Next stage', again:'Retry', pick:'Pick a stage',
          shuffling:'Shuffling', shufSub:'This costs no move',
@@ -1714,7 +1763,16 @@
          introTitle:'Stage {n}', introGo:'Start', introMovesLab:'Moves you get', needMark:'{mark} \u00d7{n}',
          marks:['Churu','Fish bone','Milk','Yarn ball'],
          gotOf:'{mark} {got} of {goal}', allGot:'{mark} complete',
-         demo:'30 stages. 100 to come.' }
+         demo:'30 stages. 100 to come.',
+         endTitle:'Final Round', endSub:'50 moves, score attack', endLock:'Clear all 30 stages to unlock',
+         endLockShort:'Locked', endDesc:'No treats here. Score as high as you can in 50 moves.<br>Big matches and chains are worth more.',
+         endScore:'Score', endBest:'Best {n}', endNoBest:'No record yet',
+         endOver:'50 moves done!', endNew:'\uD83C\uDF89 New record!',
+         endAgain:'One more', scoreN:'{n}',
+         rankTabStage:'Stages', rankTabScore:'Final Round',
+         rankHowScore:'Ranked by your best Final Round score',
+         rankMineScore:'Your best {n} \u00b7 {name}', rankNoneScore:'No Final Round score yet \u00b7 {name}',
+         rankEmptyScore:'Nobody here yet. Set the first record!' }
   };
   var lang = (function(){
     try{ var v = localStorage.getItem('jelly_lang'); if(v && L[v]) return v; }catch(e){}
@@ -1747,6 +1805,12 @@
   if(!PROG.c) PROG.c = [];      // 깬 판 번호
   if(!PROG.m) PROG.m = {};      // 판별 최소 수
   function saveProg(){ store('pang_prog_v1', JSON.stringify(PROG)); }
+
+  // ── 최종판(31판) — 50수 점수전 ────────────────────────────────
+  // STAGES 에 넣지 않는다. 넣으면 cleared() 가 31 을 세어 깬 판 수 랭킹(상한 30)에서 거절된다.
+  var ENDLESS = { n: 31, moves: 50 };
+  function endlessOpen(){ return cleared() >= STAGES.length; }   // 30판을 다 깨야 열린다
+  function endlessBest(){ return numOf('pang_endless_best'); }
   // ★ 난이도표를 다시 뽑으면 moveCap 이 깎일 수 있다(12-17 에 일곱 판이 그랬다).
   // 그때 옛 기록이 지금 상한보다 커진 채 남으면, 판 목록이 '16수짜리 판 · ✔ 17' 을 띄운다 —
   // 지금 규칙으로는 낼 수 없는 수다. 세대를 올리면 진도가 통째로 날아가니, 수만 지우고
@@ -2207,7 +2271,14 @@
     return h;
   }
   function paintGoals(){
-    if(!G || !G.state.collect) return;
+    if(!G) return;
+    // 최종판은 모을 간식이 없다. 그 자리가 점수다 — paintMoves 와 늘 짝으로 불리므로 매 수 갱신된다.
+    if(G.endless){
+      $('goals').innerHTML = '<div class="escore"><b>' + G.score.toLocaleString()
+        + '</b><small>' + t('endScore') + '</small></div>';
+      return;
+    }
+    if(!G.state.collect) return;
     $('goals').innerHTML = goalHtml(G.state.collect);
   }
   function paintStages(){
@@ -2223,6 +2294,11 @@
          + '<small>' + (done ? '\u2714 ' + (PROG.m[STAGES[i].n] || '')
                               : t('capMoves', { n: STAGES[i].moveCap })) + '</small></button>';
     }
+    // 최종판 카드 — 목록 끝에 붙는다. 잠겨 있어도 보여 준다(목표가 보여야 깰 이유가 된다).
+    var open = cleared >= STAGES.length, eb = endlessBest();
+    h += '<button class="stbtn end' + (open ? '' : ' locked') + '" data-end="1"'
+       + (open ? '' : ' aria-disabled="true"') + '>' + ENDLESS.n
+       + '<small>' + (open ? (eb ? eb.toLocaleString() : t('endSub')) : t('endLockShort')) + '</small></button>';
     $('stageList').innerHTML = h;
     $('progLine').textContent = t('progress', { done: cleared, all: STAGES.length });
     // 다음 판이 스크롤 밖이면 보이게 끌어온다
@@ -2524,7 +2600,9 @@
   // 더하면 '적을수록 좋은 것' 과 '많을수록 좋은 것' 이 한 숫자에서 싸운다.
   var RANK = { url:'https://oxuenkogwfzirengpylp.supabase.co',
                key:'sb_publishable_GsYeH74TA7GNmsfYtyjS1g_XOFvBTPc',
-               game:'nyang-pang', timer:0, err:'', box:null };
+               game:'nyang-pang', gameEnd:'nyang-pang-endless',
+               view:'stage',              // 'stage' = 깬 판 수 · 'score' = 최종판 점수
+               timer:0, err:'', box:null };
   // ★ 판을 늘리면 DB 의 review_score·hard_max 도 **같이** 올려야 한다(냥냥머지-운영/냥냥팡-랭킹.sql).
   // 둘은 같은 값이어야 한다 — 숨김은 '>' 일 때만이라 만점은 안 숨고, 벌려 두면 그 사이를
   // 받아 놓고 숨긴다. 코드만 100 판으로 늘리면 31판째부터 서버가 거절한다.
@@ -2571,6 +2649,21 @@
       .catch(function(e){ RANK.err = e.human || ''; });   // 보낼 값은 남긴다 — 다음에 다시 올린다
   }
 
+  // 최종판 점수. 깬 판 수와 **다른 게임 키**로 나가므로 상한도 따로다(1,000,000).
+  // 저장키가 pang_best 가 아니다 — 거기엔 옛 타임어택 최고점이 남아 있다(위 주석과 같은 덫).
+  function submitEndless(){
+    var send = numOf('pang_endless_pend');
+    if(!send || !RANK.live) return;
+    rankFetch('rpc/submit_score', { method:'POST', body:JSON.stringify({
+        p_game:RANK.gameEnd, p_name:myNick(), p_score:send, p_client_id:clientId() }) })
+      .then(function(){
+        RANK.err = '';
+        if(numOf('pang_endless_pend') <= send) store('pang_endless_pend', '');
+        if(rankUp()) loadBoard();
+      })
+      .catch(function(e){ RANK.err = e.human || ''; });   // 보낼 값은 남긴다 — 다음에 다시 올린다
+  }
+
   // ★ 서버가 돌려준 거절 사유가 '이름' 얘기인가. 이 한국어는 **UI 말이 아니라 서버 응답**이라
   // 말(L) 블록에 안 들어간다 — 화면을 영어로 바꿔도 서버는 여전히 한국어로 답한다.
   // 여기서 L.ko 를 읽으면 영어 화면에서 매칭이 깨져 엉뚱한 안내가 붙는다.
@@ -2598,17 +2691,39 @@
     clearInterval(RANK.timer); RANK.timer = 0;
     return false;
   }
+  // 보기 둘이 같은 창을 쓴다 — 게임 키 · 내 기록 · 점수 표기가 전부 여기서 갈린다.
+  var V = {
+    stage: { game:function(){ return RANK.game; },    mine:function(){ return cleared(); },
+             best:function(){ return numOf('pang_rank_best'); },
+             fmt:function(v){ return t('stagesN', { n:v }); },
+             mineK:'rankMine', noneK:'rankNone', emptyK:'rankEmpty', howK:'rankHow' },
+    score: { game:function(){ return RANK.gameEnd; }, mine:function(){ return endlessBest(); },
+             best:function(){ return endlessBest(); },
+             fmt:function(v){ return t('scoreN', { n:v.toLocaleString() }); },
+             mineK:'rankMineScore', noneK:'rankNoneScore', emptyK:'rankEmptyScore', howK:'rankHowScore' }
+  };
+  function view(){ return V[RANK.view] || V.stage; }
+  function paintTabs(){
+    $('rankTabA').textContent = t('rankTabStage');
+    $('rankTabB').textContent = t('rankTabScore');
+    $('rankTabA').classList.toggle('on', RANK.view === 'stage');
+    $('rankTabB').classList.toggle('on', RANK.view === 'score');
+    $('rankHow').textContent = RANK.view === 'score' ? t('rankHowScore') : t('rankHow', { n:RANK_MAX });
+  }
   function loadBoard(){
     if(!rankUp()) return;
-    var n = cleared(), nick = myNick();
-    $('rankMine').textContent = n ? t('rankMine', { n:n, name:nick }) : t('rankNone', { name:nick });
+    var v = view(), n = v.mine(), nick = myNick();
+    paintTabs();
+    $('rankMine').textContent = n
+      ? t(v.mineK, { n: RANK.view === 'score' ? n.toLocaleString() : n, name:nick })
+      : t(v.noneK, { name:nick });
     if(!RANK.live) return;          // 막힐 요청을 보내지 않는다(안내는 openRank 가 깔아 둔다)
-    rankFetch('progress_public?game=eq.' + RANK.game +
+    rankFetch('progress_public?game=eq.' + v.game() +
               '&select=name,score,reached_at&order=score.desc,reached_at.asc&limit=50')
       .then(function(rows){
         if(!rankUp()) return;
         var ol = $('rankList'); ol.textContent = '';
-        var me = nick, best = numOf('pang_rank_best');
+        var me = nick, best = v.best();
         (rows || []).forEach(function(r, i){
           var li = document.createElement('li');
           if(i === 0) li.className = 'top1';
@@ -2616,14 +2731,14 @@
           var rk = document.createElement('span'); rk.className = 'rk';
           rk.textContent = i === 0 ? '\uD83D\uDC51' : t('nth', { n:i+1 });
           var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = r.name;
-          var sc = document.createElement('span'); sc.textContent = t('stagesN', { n:r.score });
+          var sc = document.createElement('span'); sc.textContent = v.fmt(r.score);
           li.appendChild(rk); li.appendChild(nm); li.appendChild(sc); ol.appendChild(li);
         });
         // 서버가 거절하는 길이 넷이다 — 이름 검열 · 게임 미등록 · 점수 범위 · 하루 한도.
         // 넷 모두에 '이름을 바꾸세요' 를 붙이면 셋은 엉뚱한 곳으로 안내한다. 이름 얘기일 때만 붙인다.
         $('rankMsg').textContent = RANK.err
           ? (t('rankRej', { e:RANK.err }) + (aboutNick(RANK.err) ? t('rankRejNick') : ''))
-          : (rows && rows.length) ? t('rankTick') : t('rankEmpty');
+          : (rows && rows.length) ? t('rankTick') : t(v.emptyK);
       })
       .catch(function(e){
         if(!rankUp()) return;
@@ -2640,13 +2755,15 @@
     store('jelly_nick', v);
     var best = numOf('pang_rank_best');
     if(best){ store('pang_rank_pend', best); submitProgress(); }   // 새 이름으로 다시 올린다
+    var eb = endlessBest();
+    if(eb){ store('pang_endless_pend', eb); submitEndless(); }
     $('rankMsg').textContent = t('saved');
     loadBoard();
   }
   function openRank(){
     sfx.pick();
     $('rankTitle').textContent = t('rank');
-    $('rankHow').textContent = t('rankHow', { n:RANK_MAX });
+    paintTabs();                   // rankHow 문구도 여기서 보기에 맞춰 깔린다
     $('nickLab').textContent = t('nickLab');
     $('nickSave').textContent = t('save');
     $('rankBack').textContent = t('pick');
@@ -2661,8 +2778,20 @@
     clearInterval(RANK.timer);
     RANK.timer = setInterval(loadBoard, 15000);
     submitProgress();              // 못 보낸 값이 남아 있으면 여기서 다시 올라간다
+    submitEndless();               // 최종판 점수도 마찬가지
   }
   $('rankBtn').addEventListener('click', openRank);
+  // 보기 전환 — 타이머를 다시 깔지 않는다. loadBoard 가 그 자리에서 새 게임 키로 받아 온다.
+  function setView(v){
+    if(RANK.view === v) return;
+    sfx.pick();
+    RANK.view = v;
+    $('rankList').textContent = '';
+    $('rankMsg').textContent = RANK.live ? t('rankWait') : t('rankLocal');
+    loadBoard();
+  }
+  $('rankTabA').addEventListener('click', function(){ setView('stage'); });
+  $('rankTabB').addEventListener('click', function(){ setView('score'); });
   $('nickSave').addEventListener('click', saveNick);
   $('rankBack').addEventListener('click', function(){
     sfx.pick();
@@ -2678,9 +2807,27 @@
   // '다시 하기' 는 거치지 않는다 — 방금 그 판을 막 본 사람에게 같은 화면을 다시 보이면 마찰이다.
   // '다음 판' 은 새 목표라 거친다. 끝 화면에서 바로 판으로 넘어가면 뭘 모을지 모른 채 시작한다.
   var introIdx = -1;
+  var END_I = -2;                      // 최종판의 자리표. -1 은 '아직 안 골랐다' 라 쓸 수 없다
   function showIntro(idx){
-    if(idx < 0 || idx >= STAGES.length) return;
+    if(idx !== END_I && (idx < 0 || idx >= STAGES.length)) return;
+    if(idx === END_I && !endlessOpen()) return;    // 잠겨 있으면 들어가지 않는다
     introIdx = idx;
+    if(idx === END_I){
+      var eb = endlessBest();
+      $('introTitle').textContent = t('endTitle');
+      $('introGoals').innerHTML = '<p class="enddesc">' + t('endDesc') + '</p>';
+      $('introMovesNum').textContent = ENDLESS.moves;
+      $('introMovesLab').textContent = t('introMovesLab');
+      $('introBest').textContent = eb ? t('endBest', { n: eb.toLocaleString() }) : t('endNoBest');
+      $('goBtn').textContent = t('introGo');
+      $('introBackBtn').textContent = t('pick');
+      paused = true;
+      $('homeSheet').classList.remove('on');
+      $('overSheet').classList.remove('on');
+      $('introSheet').classList.add('on');
+      try{ $('goBtn').focus(); }catch(e){}
+      return;
+    }
     var st = STAGES[idx];
     $('introTitle').textContent = t('introTitle', { n: st.n });
     $('introGoals').innerHTML = needHtml(st.goal);
@@ -2699,15 +2846,17 @@
   // ── 판 시작·끝 ────────────────────────────────────────────────
   function startRound(idx, seed){
     if(idx === undefined) idx = stageIdx;
-    if(idx < 0 || idx >= STAGES.length) return;
+    if(idx !== END_I && (idx < 0 || idx >= STAGES.length)) return;
+    if(idx === END_I && !endlessOpen()) return;
     stageIdx = idx;
     // 검사는 시드를 준다 — 간헐 실패를 재현할 수 있어야 한다
     if(seed === undefined) seed = (Math.random() * 0x7fffffff) | 0;
-    G = C.newGame(seed, { stage: STAGES[idx] });
+    G = idx === END_I ? C.newGame(seed, { moves: ENDLESS.moves })
+                      : C.newGame(seed, { stage: STAGES[idx] });
     overShown = false; bornCount = 0; wasLow = false;
     SND.bgmScene('play');
     layoutSize(); layoutAll();
-    $('stageNum').firstChild.nodeValue = STAGES[idx].n;
+    $('stageNum').firstChild.nodeValue = idx === END_I ? ENDLESS.n : STAGES[idx].n;
     paintMoves(); paintGoals();
     fxList.length = 0; fxLog.length = 0;
     selected = -1; cursor = -1;
@@ -2721,6 +2870,25 @@
     if(script) return;                 // 마지막 수의 연쇄는 끝까지 계산한다(규칙 7)
     overShown = true;
     paused = true;
+    // ── 최종판 — 이기고 지는 것이 없다. 점수만 남는다 ──
+    if(G.endless){
+      var sc = G.score, prevBest = endlessBest(), isNew = sc > prevBest;
+      if(isNew){ store('pang_endless_best', sc); store('pang_endless_pend', sc); }
+      sfx.win(); SND.bgmScene('win');
+      $('overTitle').textContent = t('endOver');
+      $('overGoals').innerHTML = '<div class="escore lg"><b>' + sc.toLocaleString()
+        + '</b><small>' + t('endScore') + '</small></div>';
+      $('overNote').textContent = isNew ? t('endNew') : t('endBest', { n: prevBest.toLocaleString() });
+      $('stMoves').textContent = G.moves;
+      $('stChain').textContent = G.maxChain;
+      $('stSpec').textContent = bornCount;
+      submitEndless();                 // 자기 최고점을 경신했을 때만 실제로 나간다
+      $('nextBtn').style.display = 'none';
+      $('againBtn').textContent = t('endAgain');
+      $('overSheet').classList.add('on');
+      return;
+    }
+    $('againBtn').textContent = t('again');
     var st = STAGES[stageIdx], c = G.state.collect;
     if(G.cleared){ sfx.win(); SND.bgmScene('win'); }
     else { sfx.lose(); SND.bgmScene(''); }
@@ -2742,20 +2910,39 @@
       // '아깝게' 는 남은 개수 합이 2 이하일 때만. '목표의 90%' 기준은 54~84% 가 걸려 쓸모가 없다.
       $('overNote').textContent = C.goalLeft(c) <= 2 ? t('close') : '';
     }
-    $('nextBtn').style.display = (G.cleared && stageIdx + 1 < STAGES.length) ? '' : 'none';
+    var toEnd = G.cleared && stageIdx + 1 >= STAGES.length && endlessOpen();
+    $('nextBtn').style.display = (G.cleared && stageIdx + 1 < STAGES.length) || toEnd ? '' : 'none';
+    $('nextBtn').textContent = toEnd ? t('endTitle') : t('next');
     $('overSheet').classList.add('on');
   }
 
   // ── 버튼 ─────────────────────────────────────────────────────
+  var lockTimer = 0;
   $('stageList').addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('.stbtn') : null;
     if(!b) return;
+    if(b.getAttribute('data-end')){
+      // 잠겨 있으면 왜 안 되는지 말해 준다 — 아무 반응도 없으면 고장으로 읽힌다.
+      // progLine 자리를 빌려 쓴다. 제 줄을 따로 두면 레이아웃이 들썩인다.
+      if(!endlessOpen()){
+        sfx.nope();
+        $('progLine').textContent = t('endLock');
+        clearTimeout(lockTimer);
+        lockTimer = setTimeout(function(){ if($('homeSheet').classList.contains('on')) paintStages(); }, 2200);
+        return;
+      }
+      showIntro(END_I);
+      return;
+    }
     showIntro(+b.getAttribute('data-i'));
   });
   $('goBtn').addEventListener('click', function(){ sfx.pick(); startRound(introIdx); });
   $('introBackBtn').addEventListener('click', goHome);
   $('againBtn').addEventListener('click', function(){ startRound(stageIdx); });
-  $('nextBtn').addEventListener('click', function(){ showIntro(stageIdx + 1); });
+  $('nextBtn').addEventListener('click', function(){
+    // 30판을 깬 뒤의 '다음' 은 최종판이다 — 열린 줄 모르고 지나치지 않게 여기서 이어 준다
+    showIntro(stageIdx + 1 >= STAGES.length ? END_I : stageIdx + 1);
+  });
   $('homeBtn').addEventListener('click', goHome);
   $('quitBtn').addEventListener('click', goHome);
   function goHome(){
@@ -2782,6 +2969,10 @@
     $('stChainLab').textContent = t('chain');
     $('stSpecLab').textContent = t('spec');
     $('rankBtn').textContent = t('rank');   // 홈에 늘 보이는 버튼이다 — 여기서 안 덮으면 빈 칸이 된다
+    // ★ 랭킹 탭 둘도 처음부터 빈 요소다 — 정적 검사는 '한글이 든 요소' 만 보므로 못 잡는다.
+    // 12-18 에 랭킹 버튼이 빈 칸으로 배포될 뻔한 그 덫과 같은 자리다. 여기서 한 번 덮어 둔다.
+    $('rankTabA').textContent = t('rankTabStage');
+    $('rankTabB').textContent = t('rankTabScore');
     // ★ 아래 셋은 화면 어디서도 다시 그려지지 않는 자리다 — 여기서 안 덮으면 en 에 한글이 남는다.
     // ✕ 는 글자가 없는 아이콘이라 읽어 주는 이름이 유일한 설명이고, 바닥 줄은 면책 문구다.
     // 바닥 줄의 ' · ' 는 구분자라 말에 넣지 않는다 — 문자열 끝 공백은 눈에 안 보여 실수를 부른다.
@@ -2838,6 +3029,13 @@
     doTap: doTap,
     start: startRound,
     stages: STAGES,
+    // 최종판(31) 검사용 — 잠금은 PROG 가 정하므로 검사가 prog 를 채우고 paintStages 를 다시 부른다
+    endI: END_I,
+    endless: ENDLESS,
+    paintStages: paintStages,
+    showIntro: showIntro,
+    endRound: endRound,
+    endlessBest: endlessBest,
     get stageIdx(){ return stageIdx; },
     get prog(){ return PROG; },
     get collect(){ return G && G.state.collect; },
