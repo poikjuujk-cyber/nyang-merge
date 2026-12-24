@@ -435,6 +435,7 @@
     flyMs: 280,         // 수집품이 카운터로 날아가는 시간
     fxCap: 120,         // 동시 파티클 상한
     moveCap: 1700,      // 한 수 연출 총합 상한(옛 1400 에서 슬로우만큼 올렸다)
+    idleHint: 6000,     // 이만큼 손을 안 대면 힌트가 저절로 뜬다(12-25)
     reducedCycle: 320   // 움직임 줄이기에서도 지키는 한 수 최소 사이클
   };
 
@@ -702,6 +703,32 @@
     return { cells: all, fired: fired };
   }
 
+  // ★ 특수 조합 (12-25) — 특수끼리 밀면 색이 안 맞아도 둘이 합쳐 크게 터진다.
+  // 급은 십자·폭탄이 몇 개 끼었는가다. 0 = 줄+줄 → 십자, 1 → 가로 석 줄 + 세로 석 줄, 2 → 판 전체.
+  // 중심은 민 쪽이 닿은 칸(b)이다. 조합이 아니면 -1.
+  function comboTier(board, a, b) {
+    var p = board[a], q = board[b];
+    if (!p || !q || !p.kind || !q.kind || !adjacent(a, b)) return -1;
+    return (p.kind >= KIND.CROSS ? 1 : 0) + (q.kind >= KIND.CROSS ? 1 : 0);
+  }
+  // 조합이 터뜨리는 칸들. 두 특수는 조합에 쓰인 것이라 제 모양으로 또 터지지 않는다 —
+  // 그래야 '줄+줄은 십자' 라는 말이 보이는 그대로가 된다. 휘말린 다른 특수는 평소처럼 이어 터진다.
+  function comboBlast(board, a, b) {
+    var tier = comboTier(board, a, b);
+    if (tier < 0) return null;
+    var x = xOf(b), y = yOf(b), cells = [a], i;
+    for (i = 0; i < N; i++) {
+      if (i !== a && (tier === 2 || Math.abs(xOf(i) - x) <= tier || Math.abs(yOf(i) - y) <= tier)) cells.push(i);
+    }
+    var ka = board[a].kind, kb = board[b].kind;
+    board[a].kind = board[b].kind = KIND.PLAIN;
+    var ex = expandSpecials(board, cells);
+    board[a].kind = ka; board[b].kind = kb;
+    ex.fired.unshift({ cell: a, kind: ka }, { cell: b, kind: kb });   // 쓴 특수로 센다
+    ex.tier = tier;
+    return ex;
+  }
+
   // 보드에 터뜨릴 수 있는 특수가 하나라도 있는가
   function hasSpecial(board) {
     for (var i = 0; i < N; i++) if (board[i] && board[i].kind !== KIND.PLAIN) return true;
@@ -769,6 +796,38 @@
     var out = [];
     for (i = 0; i < rank.length; i++) out.push(rank[i].mv);
     return out;
+  }
+  // 화면 힌트가 짚을 한 수. 없으면 null. 난수도 규칙 변경도 없는 조회다.
+  // 간식 판 — markedMoves 의 맨 앞. 조합이 간식을 더 걷으면 그쪽을 짚는다.
+  // 최종판(endless) — 간식이 없어 markedMoves 가 늘 빈다. 첫 터짐의 점수가 가장 큰 수를 짚는다.
+  function hintMove(board, endless) {
+    var best = null, bestV = 0, i, j, x, y, mv;
+    function marksIn(cells) {
+      for (var m = 0, k = 0; m < cells.length; m++) if (board[cells[m]] && board[cells[m]].mark) k++;
+      return k;
+    }
+    function offer(a, b, v) { if (v > bestV) { bestV = v; best = [a, b]; } }
+    // 교환했다고 치고 재 본 뒤 되돌린다
+    function peek(a, b) {
+      var t = board[a], runs, base, v;
+      board[a] = board[b]; board[b] = t;
+      runs = matchRuns(board); base = runCells(runs);
+      v = endless ? stepScore(runs, expandSpecials(board, base).cells.slice(base.length), 1) : marksIn(base);
+      t = board[a]; board[a] = board[b]; board[b] = t;
+      return v;
+    }
+    mv = endless ? allMoves(board) : markedMoves(board).slice(0, 1);
+    for (i = 0; i < mv.length; i++) offer(mv[i][0], mv[i][1], peek(mv[i][0], mv[i][1]));
+    for (i = 0; i < N; i++) {
+      if (!board[i] || !board[i].kind) continue;
+      x = xOf(i); y = yOf(i);
+      var near = [x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1];
+      for (j = 0; j < 4; j++) {
+        var ex = near[j] < 0 ? null : comboBlast(board, i, near[j]);
+        if (ex) offer(i, near[j], endless ? stepScore([], ex.cells, 1) : marksIn(ex.cells));
+      }
+    }
+    return best;
   }
   // ★ 교환할 수 있는 수가 없어도 터뜨릴 수 있는 특수가 있으면 막힘이 아니다(구상.md §6).
   // 교환 불가 보드의 92% 가 특수를 들고 있다 — 이걸 빼면 셔플이 플레이어 자산을 흩는다.
@@ -1076,12 +1135,47 @@
     return { steps: steps, score: total, ms: steps.length ? moveMs(steps.length) : 0 };
   }
 
+  // 매치 없이 터지는 수(특수 탭·특수 조합)의 대본. 첫 단계는 ex 의 칸들이고 이어지는 연쇄는 평소 길로 간다.
+  function blastSteps(state, board, ex) {
+    var m;
+    var cells = [], ids = [], got = [];
+    for (m = 0; m < ex.cells.length; m++) {
+      var tt = board[ex.cells[m]];
+      if (!tt) continue;
+      cells.push(ex.cells[m]); ids.push(tt.id);
+      if (tt.mark) got.push({ cell: ex.cells[m], mark: tt.mark });
+    }
+    var sc = stepScore([], cells, 1);          // 구간이 없으니 칸 점수만
+    clearCells(board, cells, 'tap');
+    var moved = refill(state, board);
+    var steps = [{
+      k: 1, runs: [], cleared: cells, clearedIds: ids, score: sc,
+      falls: moved.falls, spawns: moved.spawns,
+      fired: ex.fired, births: [], got: got, ms: stepMs(1) + MS.slow
+    }];
+    var rest = resolve(state, board);          // 이어지는 연쇄는 평소 길로
+    for (m = 0; m < rest.steps.length; m++) {
+      var st = rest.steps[m];
+      st.k = m + 2;
+      st.ms = st.k <= MS.maxSteps ? stepMs(st.k) : 0;
+      steps.push(st);
+    }
+    return { steps: steps, score: sc + rest.score };
+  }
+
   // ──────────────────────────────────────────────────────────────
   // 한 수 — 거절이면 보드를 건드리지 않는다(구상.md §5)
   // ──────────────────────────────────────────────────────────────
   function tryMove(state, board, a, b) {
     if (!adjacent(a, b) || !board[a] || !board[b]) {
       return { ok: false, reason: 'invalid', ms: 0 };
+    }
+    var cb = comboBlast(board, a, b);             // 특수끼리면 색을 안 본다
+    if (cb) {
+      var bl = blastSteps(state, board, cb);
+      bl.steps[0].combo = { tier: cb.tier, cell: b };
+      return { ok: true, swap: [a, b], combo: cb.tier, steps: bl.steps,
+               score: bl.score, ms: moveMs(bl.steps.length), stuck: !hasMove(board) };
     }
     if (!wouldMatch(board, a, b)) {
       return { ok: false, reason: 'nomatch', ms: MS.swap + MS.back };
@@ -1195,38 +1289,16 @@
   // 집은 특수를 다시 탭해 터뜨린다. ★ 한 수를 쓴다.
   // 화면은 연출이 도는 동안 이걸 부르지 않는다 — 수를 날리는 오입력이 되기 때문이다(구상.md §8).
   function playTap(g, i) {
-    var board = g.board, state = g.state, m;
+    var board = g.board, state = g.state;
     var t = board[i];
     if (!t || t.kind === KIND.PLAIN) return { ok: false, reason: 'notspecial', ms: 0 };
     var c = state.collect;
     if (c) c.quota = planRelease(c, g.moves);
 
-    var ex = expandSpecials(board, [i]);
-    var cells = [], ids = [], got = [];
-    for (m = 0; m < ex.cells.length; m++) {
-      var tt = board[ex.cells[m]];
-      if (!tt) continue;
-      cells.push(ex.cells[m]); ids.push(tt.id);
-      if (tt.mark) got.push({ cell: ex.cells[m], mark: tt.mark });
-    }
-    var sc = stepScore([], cells, 1);          // 구간이 없으니 칸 점수만
-    clearCells(board, cells, 'tap');
-    var moved = refill(state, board);
-    var steps = [{
-      k: 1, runs: [], cleared: cells, clearedIds: ids, score: sc,
-      falls: moved.falls, spawns: moved.spawns,
-      fired: ex.fired, births: [], got: got, ms: stepMs(1) + MS.slow
-    }];
-    var rest = resolve(state, board);          // 이어지는 연쇄는 평소 길로
-    for (m = 0; m < rest.steps.length; m++) {
-      var st = rest.steps[m];
-      st.k = m + 2;
-      st.ms = st.k <= MS.maxSteps ? stepMs(st.k) : 0;
-      steps.push(st);
-    }
+    var bl = blastSteps(state, board, expandSpecials(board, [i]));
     return applyResult(g, {
-      ok: true, tap: i, steps: steps, score: sc + rest.score,
-      ms: moveMs(steps.length), stuck: !hasMove(board)
+      ok: true, tap: i, steps: bl.steps, score: bl.score,
+      ms: moveMs(bl.steps.length), stuck: !hasMove(board)
     });
   }
 
@@ -1289,10 +1361,10 @@
     mulberry32: mulberry32,
     idx: idx, xOf: xOf, yOf: yOf, adjacent: adjacent,
     matchRuns: matchRuns, matchAt: matchAt, runCells: runCells,
-    wouldMatch: wouldMatch, allMoves: allMoves, markedMoves: markedMoves, hasMove: hasMove,
+    wouldMatch: wouldMatch, allMoves: allMoves, markedMoves: markedMoves, hintMove: hintMove, hasMove: hasMove,
     clearCells: clearCells, refill: refill, mkTile: mkTile,
     kindForSize: kindForSize, compHoriz: compHoriz, clusters: clusters, birthCell: birthCell,
-    blastCells: blastCells, expandSpecials: expandSpecials, hasSpecial: hasSpecial,
+    blastCells: blastCells, expandSpecials: expandSpecials, comboTier: comboTier, comboBlast: comboBlast, hasSpecial: hasSpecial,
     repairByRecolor: repairByRecolor, repairBySwap: repairBySwap,
     pickMark: pickMark, planRelease: planRelease, initCollect: initCollect, goalLeft: goalLeft,
     gen: gen, shuffle: shuffle, resolve: resolve, tryMove: tryMove,
@@ -1413,6 +1485,52 @@
   }
 
   var AC = null, MASTER = null, NOISE = null, JIT = 1, muted = store('pang_mute') === '1';
+
+  // ── 구운 음원 (아이폰 폴백) ──────────────────────────────────
+  // 피클 미니앱의 아이폰 화면에는 AudioContext 가 아예 없다(피클 확인, 12-22). 그 기기에서는
+  // 아래 길로 샌다 — 소리굽기.js 가 이 엔진으로 미리 렌더해 둔 파일을 <audio> 로 튼다.
+  // ★ 일반 사파리에는 AudioContext 가 있다. 여기가 도는 건 미니앱 안뿐이고, 그래서
+  //   build.js 는 --mini 일 때만 음원을 박는다. 웹판에 525KB 를 지울 이유가 없다.
+  var BAKED = null;
+  var HAS_AC = !!(root.AudioContext || root.webkitAudioContext);
+  var FB = BAKED && !HAS_AC;        // 폴백으로 가는가
+  var fbPool = {}, fbBgm = null, fbBgmName = '';
+
+  // 한 수에 소리가 대여섯 개씩 겹치는 게임이다. <audio> 하나로는 앞 소리가 끊기므로
+  // 이름마다 몇 개를 돌려 쓴다. 다 쓰고 있으면 가장 오래된 것을 되감아 다시 쓴다.
+  function fbEl(name) {
+    var pool = fbPool[name];
+    if (!pool) {
+      var src = BAKED[name]; if (!src) return null;
+      pool = fbPool[name] = { n: 0, els: [] };
+      for (var i = 0; i < 4; i++) {
+        var a = new Audio(src); a.preload = 'auto';
+        a.setAttribute('playsinline', ''); pool.els.push(a);
+      }
+    }
+    var el = pool.els[pool.n % pool.els.length]; pool.n++;
+    return el;
+  }
+  function fbPlay(name) {
+    if (muted) return;
+    var el = fbEl(name); if (!el) return;
+    try {
+      el.currentTime = 0;
+      // 음높이 흔들기(JIT)를 속도로 흉내 낸다 — 구운 파일은 음이 고정이라 그대로 두면
+      // 같은 소리가 반복될 때 기계처럼 들린다. 폭은 WebAudio 쪽(±4%)과 맞춘다.
+      el.playbackRate = 1 + (Math.random() * 2 - 1) * .04;
+      var pr = el.play(); if (pr && pr.catch) pr.catch(function () {});
+    } catch (e) {}
+  }
+  // 어떤 호출이 어떤 파일이 되는가. 소리굽기.js 의 SFX 목록과 **짝이 맞아야** 한다.
+  function fbName(k, args) {
+    if (k === 'pop')  return 'sfx_pop_' + Math.min(args[0] || 0, 10) + '_3';
+    if (k === 'born') return 'sfx_born_' + ((args[0] || 0) >= 4 ? 4 : 1);
+    if (k === 'fire') return 'sfx_fire_' + ((args[0] || 0) >= 4 ? 4 : (args[0] === 3 ? 3 : 1));
+    if (k === 'got')  return 'sfx_got_' + Math.min(Math.max(args[0] || 1, 1), 4) + '_0';
+    if (k === 'sweep') return 'sfx_sweep_3';
+    return 'sfx_' + k;
+  }
   // 아이폰: 웹 소리를 '주변음' 으로 취급해 측면 무음 스위치에 막히고, 앱 전환 뒤 'interrupted' 로 멈춘다
   var silentEl = null;
   // 무음 스위치를 이기는 경로(playback 세션 + 무음 WAV 루프)는 폰의 다른 앱 소리를 끊는다. 기본은 끔.
@@ -1583,10 +1701,33 @@
     var f = snd[k];
     snd[k] = function () {
       sndLog[k] = (sndLog[k] || 0) + 1;
+      // ★ 폴백은 **여기서** 갈라진다. tone/noise 를 하나하나 고치지 않는 까닭 —
+      //   이 자리를 지나는 호출이 곧 '무슨 소리를 내려 했는가' 이고, 그게 파일 이름과 짝이다.
+      if (FB) {
+        buzz2(k, arguments);                        // 진동은 AudioContext 와 무관하다 — 그대로 울린다
+        var nm = fbName(k, arguments);
+        // got 은 간식이 하나씩 날아가며 45ms 씩 흩어진다. 그 간격을 폴백에서도 지킨다.
+        if (k === 'got' && arguments[1]) setTimeout(function () { fbPlay(nm); }, arguments[1] * 45);
+        else fbPlay(nm);
+        return;
+      }
       JIT = 1 + (Math.random() * 2 - 1) * .04;
       try { return f.apply(null, arguments); } finally { JIT = 1; }
     };
   });
+  // 폴백에서 진동만 따로 울린다. 원래 효과음 안에 buzz 가 섞여 있는데, 폴백은 그 함수를
+  // 부르지 않고 파일만 틀기 때문이다. 세기는 WebAudio 쪽과 같은 값으로 맞춘다.
+  function buzz2(k, args) {
+    if (k === 'nope') buzz(16);
+    else if (k === 'pop') buzz(5 + Math.min(args[0] || 0, 4) * 3);
+    else if (k === 'born') buzz([8, 30, 12]);
+    else if (k === 'fire') buzz((args[0] || 0) >= 4 ? [20, 40, 26] : (args[0] === 3 ? [14, 24, 14] : 14));
+    else if (k === 'sweep') buzz([10, 50, 18]);
+    else if (k === 'shuffle') buzz([10, 40, 10, 40, 10]);
+    else if (k === 'low') buzz([14, 60, 14]);
+    else if (k === 'win') buzz([16, 40, 16, 40, 30]);
+    else if (k === 'lose') buzz([30, 60, 30]);
+  }
 
   // ── 배경음악 ─────────────────────────────────────────────────
   // 효과음보다 한 자리 낮게 잡아 매치 소리를 잡아먹지 않게 했다.
@@ -1675,20 +1816,58 @@
   // 멈출 때는 예약해 둔 음까지 끊는다 — 버스만 내리면 다음 bgmStart 가 페이드를 취소하고
   // 버스를 0→1 로 올려서, 앞 곡의 긴 음이 새 곡과 겹쳐 울린다.
   function bgmStop() {
+    if (FB) { fbBgmStop(); return; }
     if (BGM.timer) { clearInterval(BGM.timer); BGM.timer = null;
       if (BGM.scene) BGM.pos[BGM.scene] = { step: BGM.step, cyc: BGM.cyc }; }
     clearTimeout(BGM.sw); bgmFade(0, .22);
     var t = AC ? AC.currentTime + .24 : 0;      // 페이드가 끝나는 자리 — 뚝 끊기지 않게 그 뒤에서
     BGM.os.forEach(function (o) { try { o.stop(t); } catch (e) {} }); BGM.os = [];
   }
+  // ── 배경음악 폴백 ───────────────────────────────────────────
+  // 곡은 한 바퀴를 통째로 구워 두고 <audio loop> 로 돌린다. 시퀀서를 흉내 내지 않는다 —
+  // 음 하나하나를 <audio> 로 치면 수십 개가 겹쳐 지연이 쌓이고 박자가 무너진다.
+  // 떠난 자리는 기억했다가 돌아올 때 이어 준다(WebAudio 쪽 BGM.pos 와 같은 뜻).
+  function fbBgmStop() {
+    if (!fbBgm) return;
+    try { BGM.pos[fbBgmName] = { t: fbBgm.currentTime }; fbBgm.pause(); } catch (e) {}
+  }
+  function fbBgmScene(sc) {
+    if (sc === fbBgmName && fbBgm) { fbBgmPlay(); return; }
+    fbBgmStop();
+    fbBgmName = sc; fbBgm = null;
+    var src = BAKED['bgm_' + sc]; if (!src) return;
+    fbBgm = new Audio(src); fbBgm.loop = true; fbBgm.preload = 'auto';
+    fbBgm.setAttribute('playsinline', '');
+    // 구운 곡은 MASTER(0.9)를 거치지 않았다. 압축기는 이 음량에선 걸리지 않으므로 이 한 값이면 같아진다.
+    fbBgm.volume = .9;
+    fbBgmPlay();
+  }
+  function fbBgmPlay() {
+    if (!fbBgm || !BGM.on || muted || (doc && doc.hidden)) return;
+    // 깬 판 팡파르는 결과 카드가 뜬 뒤에 들어온다 — 그 늦춤을 폴백에서도 지킨다.
+    var wait = (fbBgmName === 'win' && !fbBgm.currentTime) ? 1400 : 0;
+    var P = BGM.pos[fbBgmName];
+    if (P && fbBgmName !== 'win') { try { fbBgm.currentTime = P.t || 0; } catch (e) {} }
+    clearTimeout(BGM.sw);
+    BGM.sw = setTimeout(function () {
+      if (!fbBgm || !BGM.on || muted || (doc && doc.hidden)) return;
+      var pr = fbBgm.play(); if (pr && pr.catch) pr.catch(function () {});
+    }, wait);
+  }
+
   function bgmScene(sc) {
+    if (FB) { BGM.scene = sc; fbBgmScene(sc); return; }
     if (sc === BGM.scene) { bgmStart(); return; }
     var had = !!BGM.timer;
     bgmStop(); BGM.scene = sc;                   // 멈추기를 먼저 — bgmStop 이 떠나는 곡의 자리를 적는다
     BGM.sw = setTimeout(bgmStart, had ? 260 : 0);
   }
   // 브라우저는 사용자가 한 번 만지기 전에는 소리를 못 낸다 — 그 첫 터치에 배경음악도 깨운다
-  function bgmWake() { if (!BGM.on || muted) return; ac(); bgmStart(); }
+  function bgmWake() {
+    if (!BGM.on || muted) return;
+    if (FB) { if (BGM.scene) fbBgmScene(BGM.scene); return; }
+    ac(); bgmStart();
+  }
   // 검사·측정용 — 소리를 내지 않고 예약될 음을 미리 뽑아 본다
   function bgmPlan(sc, n) {
     var T = TUNES[sc]; if (!T) return null; var mel = [], bass = [], i, j;
@@ -1698,6 +1877,9 @@
     }
     return { step: T.step, len: T.len, loop: +(T.step * T.len).toFixed(2),
       period: +(T.step * T.len * (T.alt ? 2 : 1)).toFixed(2),
+      // 음색과 베이스 간격도 같이 준다 — 소리굽기.js 가 이 계획만 보고 같은 곡을 찍는다.
+      // 여기가 빠져 있으면 굽는 쪽이 음색을 따로 적어 두게 되고, 곡을 고치면 소리가 어긋난다.
+      type: T.type, btype: T.btype, bstep: T.bstep,
       vol: T.vol, bvol: T.bvol, delay: T.delay || 0, mel: mel, bass: bass };
   }
 
@@ -1719,6 +1901,8 @@
       doc.addEventListener(t, function () { touched = true; if (AC) ac(); bgmWake(); }, { capture: true, passive: true });
     });
     doc.addEventListener('visibilitychange', function () {
+      // ★ 폴백에는 AC 가 없다. 아래 'if (!AC) return' 에 걸리면 앱을 내려놔도 음악이 계속 돈다.
+      if (FB) { if (doc.hidden) fbBgmStop(); else if (BGM.scene) fbBgmScene(BGM.scene); return; }
       if (!AC) return;
       try {
         if (doc.hidden) {
@@ -1751,6 +1935,15 @@
   var C = window.PangCore;
   var STAGES = window.PangStages;
   var MS = C.MS;
+
+  // 피클 미니앱 스토어판인가. build.js 가 --mini 로 돌 때만 true 로 바뀐다.
+  // ★ 미니앱은 **프론트엔드 네트워크가 통째로 막힌다** — 외부 CDN·폰트·fetch 전부 불가다.
+  // 그래서 랭킹(Supabase)은 길이 아예 없고, 바깥으로 나가는 링크는 외부 브라우저로 튄다.
+  // 웹 배포본(jelly-arcade)은 랭킹이 핵심이라 한 소스에 두 빌드로 간다.
+  // 이 값으로 갈라지는 곳은 셋뿐이다 — 랭킹 버튼, 아케이드 링크, 넓은 화면 표시.
+  var MINI = false;
+  // 태블릿·넓은 창에서도 자연스럽게 늘어난다는 표시. 피클 안내가 달아 두길 권한다.
+  if(MINI) document.documentElement.setAttribute('data-wide', '');
 
   // 타일 그림 — 빌드가 base64 로 박는다
   var TILE_IMG = {
@@ -1805,7 +1998,11 @@
          rankTabStage:'깬 판 수', rankTabScore:'최종판 점수',
          rankHowScore:'최종판 한 판 최고 점수로 겨뤄요',
          rankMineScore:'내 최고 {n}점 · 이름 {name}', rankNoneScore:'아직 최종판 기록이 없어요 · 이름 {name}',
-         rankEmptyScore:'아직 아무도 없어요. 첫 기록을 세워 보세요!' },
+         rankEmptyScore:'아직 아무도 없어요. 첫 기록을 세워 보세요!',
+         // 미니앱판 전용 — 바깥 랭킹 서버에 닿을 길이 없어 내 기록만 보여준다(MINI 참조)
+         mine:'\uD83D\uDCCA 내 기록', mineStage:'깬 판 {n} / {max}',
+         mineScore:'최종판 최고 {n}점', mineScoreNone:'최종판 기록이 아직 없어요',
+         mineLocked:'{max}판을 다 깨면 최종판이 열려요' },
     en:{ stage:'Stage', movesLeft:'Moves left', moves:'Moves used', chain:'Best chain', spec:'Specials',
          next:'Next stage', again:'Retry this board', againNew:'New board', pick:'Pick a stage',
          shuffling:'Shuffling', shufSub:'This costs no move',
@@ -1846,7 +2043,10 @@
          rankTabStage:'Stages', rankTabScore:'Final Round',
          rankHowScore:'Ranked by your best Final Round score',
          rankMineScore:'Your best {n} \u00b7 {name}', rankNoneScore:'No Final Round score yet \u00b7 {name}',
-         rankEmptyScore:'Nobody here yet. Set the first record!' }
+         rankEmptyScore:'Nobody here yet. Set the first record!',
+         mine:'\uD83D\uDCCA My Records', mineStage:'{n} of {max} cleared',
+         mineScore:'Final Round best {n}', mineScoreNone:'No Final Round score yet',
+         mineLocked:'Clear all {max} rounds to unlock the Final Round' }
   };
   var lang = (function(){
     try{ var v = localStorage.getItem('jelly_lang'); if(v && L[v]) return v; }catch(e){}
@@ -1899,13 +2099,14 @@
   // 둔 수를 그대로 다시 둔다. 성공하면 통계를, 실패하면 null 을 돌려준다 —
   // ★ 어긋나면(저장이 옛 판 데이터이거나 목록이 상했다) 되살리지 **않는다**.
   // 반쯤 맞는 판은 깨끗한 새 판보다 나쁘다.
-  function replayInto(g, log){
+  // old = 특수 조합(12-25)이 없던 때의 저장. 그때 특수끼리 민 수는 지금 두면 다르게 터진다.
+  function replayInto(g, log, old){
     var st = { born: 0, fired: 0, barren: 0 }, i, j, m, r, got;
     for(i = 0; i < log.length; i++){
       m = log[i];
       if(!m || !m.length) return null;
       r = (m.length === 1) ? C.playTap(g, m[0]) : C.play(g, m[0], m[1]);
-      if(!r || !r.ok) return null;
+      if(!r || !r.ok || (old && r.combo !== undefined)) return null;
       got = 0;
       for(j = 0; j < r.steps.length; j++){
         st.born += (r.steps[j].births || []).length;
@@ -1920,7 +2121,7 @@
     // 아직 한 수도 안 뒀거나 끝난 판은 되살릴 것이 없다.
     if(!G || G.over || !moveLog.length){ store('pang_resume', ''); return; }
     store('pang_resume', JSON.stringify({
-      i: stageIdx, seed: G.state.seed, log: moveLog, u: undoLeft, uu: usedUndo ? 1 : 0
+      v: 2, i: stageIdx, seed: G.state.seed, log: moveLog, u: undoLeft, uu: usedUndo ? 1 : 0
     }));
   }
   function loadResume(){
@@ -1943,18 +2144,21 @@
   }
   // ── 힌트 ─────────────────────────────────────────────────────
   // core 에 allMoves 가 처음부터 있었는데 화면이 한 번도 안 불렀다. 특수 미리보기 때와 같은 꼴이다.
-  // 비추는 것은 **간식이 걷히는 수**뿐이다(markedMoves) — 아무 수나 비추면 수를 낭비시킨다.
+  // 비추는 것은 **간식이 걷히는 수**뿐이다(core 의 hintMove) — 아무 수나 비추면 수를 낭비시킨다.
+  // 간식이 없는 최종판에서는 점수가 가장 큰 수를 비춘다.
   var hintTimer = 0, hintLabel = 0;
   function clearHint(){
     clearTimeout(hintTimer);
     var els = $('tiles').querySelectorAll('.hint'), i;
     for(i = 0; i < els.length; i++) els[i].classList.remove('hint');
   }
-  function showHint(){
+  // auto 는 손이 멈춰 저절로 뜬 것이다. 부르지 않은 도움이라 소리도 '없어요' 도 내지 않는다.
+  function showHint(auto){
     if(!G || G.over || paused || shuffling || script) return;
     clearHint();
-    var mv = C.markedMoves(G.board);
-    if(!mv.length){
+    var pick = C.hintMove(G.board, G.endless);
+    if(!pick){
+      if(auto) return;
       // ★ 이건 '힌트가 없다' 가 아니라 그 자체로 쓸모 있는 정보다 —
       // 지금은 간식을 걷을 수가 없으니 판을 갈아엎을 수를 찾아야 한다는 뜻이다.
       sfx.nope();
@@ -1964,16 +2168,27 @@
       hintLabel = setTimeout(function(){ b.textContent = t('hint'); }, 1800);
       return;
     }
-    sfx.pick();
-    // ★ markedMoves 는 많이 걷히는 순이다. 맨 앞을 짚는다 —
+    if(!auto) sfx.pick();
+    // ★ 가장 많이 걷히는 수 하나만 짚는다 —
     // 무작위로 짚으면 오히려 해롭다는 게 측정으로 나왔다(검토/힌트효과측정결과.json).
-    var pick = mv[0], j, tl, el;
+    var j, tl, el;
     for(j = 0; j < 2; j++){
       tl = G.board[pick[j]];
       el = tl && nodes[tl.id];
       if(el) el.classList.add('hint');
     }
     hintTimer = setTimeout(clearHint, 2600);
+  }
+  // 자동 힌트 — 손이 멈춘 지 idleHint 가 지나면 비춘다. 건드릴 때마다 처음부터 다시 센다.
+  // 무언가 집고 있으면 그 자리에서 고르는 중이라 끼어들지 않는다. 판이 끝나거나 나가면 멎는다.
+  var idleTimer = 0;
+  function armIdle(){
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function(){
+      if(!G || G.over || paused) return;
+      if(selected < 0 && !drag && !document.hidden) showHint(true);
+      armIdle();
+    }, MS.idleHint);
   }
   function paintHint(){
     var b = $('hintBtn');
@@ -2285,6 +2500,7 @@
     var waves = 0;
     if(!reduced){
       var fd = st.fired || [];
+      if(st.combo){ waves += comboWaves(st.combo, dpr); fd = fd.slice(2); }   // 앞의 둘은 합쳐진 특수다
       // 여섯까지만. 연쇄 폭탄이 줄줄이 터지는 수에서 화면이 하얘진다.
       for(i=0; i<fd.length && i<6; i++){
         var fp = posOf(fd[i].cell);
@@ -2299,11 +2515,24 @@
     // 소리는 연출과 같은 박자다 — stepTick 이 step 마다 burst 를 부르므로 연쇄가 그대로 들린다.
     sfx.pop(st.k, st.cleared.length);
     var fi;
-    for(fi=0; fi<(st.fired||[]).length && fi<3; fi++) sfx.fire(st.fired[fi].kind);
+    if(st.combo) sfx.fire(C.KIND.BOMB);          // 조합은 무엇끼리든 가장 큰 소리다
+    else for(fi=0; fi<(st.fired||[]).length && fi<3; fi++) sfx.fire(st.fired[fi].kind);
     for(fi=0; fi<(st.births||[]).length && fi<2; fi++) sfx.born(st.births[fi].kind);
     fxLog.push({ k:st.k, cells:st.cleared.length, score:st.score, got:(st.got||[]).length,
                  waves:waves });
     if(fxLog.length > 400) fxLog.shift();
+  }
+  // 조합의 파동 — 실제로 터진 줄마다 띠가 하나씩 간다. 판 전체면 여덟 줄이 한꺼번에 쓸린다.
+  function comboWaves(cb, dpr){
+    var x = C.xOf(cb.cell), y = C.yOf(cb.cell), n = 0, d;
+    function add(cx, cy, kind){
+      if(cx < 0 || cy < 0 || cx >= C.W || cy >= C.H) return;
+      fxList.push({ wave:kind, x:(cx*CELL+PAD+CELL/2)*dpr, y:(cy*CELL+PAD+CELL/2)*dpr, t:0, life:MS.wave });
+      n++;
+    }
+    if(cb.tier === 2){ for(d=0; d<C.H; d++) add(x, d, C.KIND.LINE_H); }
+    else for(d=-cb.tier; d<=cb.tier; d++){ add(x, y+d, C.KIND.LINE_H); add(x+d, y, C.KIND.LINE_V); }
+    return n;
   }
   // 먹은 간식을 그 칸에서 머리글 카운터로 날린다. 캔버스가 아니라 DOM 이라
   // 배지 그림(--churu 등)을 그대로 쓰고 색·모양이 한 치도 안 어긋난다.
@@ -2528,12 +2757,14 @@
     clearHint();
     if(!G || G.over || paused || shuffling) return;
     clearSel();
+    var ta = G.board[a];               // 조합이면 둘 다 터져 사라진다 — 노드를 미리 잡아 둔다
     var r = C.play(G, a, b);
     if(!r.ok){
       if(r.reason === 'nomatch'){ rejectAnim(a, b); sfx.nope(); }
       return;
     }
-    swapAnim(a, b);
+    if(r.combo === undefined) swapAnim(a, b);
+    else if(ta && nodes[ta.id]) anim(nodes[ta.id], tf(a), tf(b), MS.swap);   // 민 것이 상대에게 가서 겹친다
     sfx.swap();
     moveLog.push([a, b]);
     countStep(r);
@@ -2639,6 +2870,7 @@
   function afterMove(){
     paintMoves(); paintGoals();
     if(G.over){ endRound(); return; }
+    armIdle();                     // 연출이 끝난 때부터 센다 — 긴 연쇄를 보는 동안은 멈춘 게 아니다
     if(!C.hasMove(G.board)) runShuffle();
   }
 
@@ -2721,6 +2953,7 @@
   }
   elBoard.addEventListener('pointerdown', function(e){
     if(!G || G.over || paused || shuffling) return;
+    armIdle();
     var i = cellAt(e.clientX, e.clientY);
     if(i < 0) return;
     drag = { id:e.pointerId, from:i, x:e.clientX, y:e.clientY, done:false };
@@ -2783,6 +3016,7 @@
   }
   document.addEventListener('keydown', function(e){
     if(!G || G.over || paused || shuffling) return;
+    armIdle();
     var k = e.key;
     var dx = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0;
     var dy = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0;
@@ -2990,6 +3224,7 @@
   }
   function openRank(){
     sfx.pick();
+    if(MINI){ openMine(); return; }   // 미니앱판 — 바깥으로 나갈 길이 없다
     $('rankTitle').textContent = t('rank');
     paintTabs();                   // rankHow 문구도 여기서 보기에 맞춰 깔린다
     $('nickLab').textContent = t('nickLab');
@@ -3008,6 +3243,30 @@
     submitProgress();              // 못 보낸 값이 남아 있으면 여기서 다시 올라간다
     submitEndless();               // 최종판 점수도 마찬가지
   }
+  // ── 내 기록 (미니앱판) ───────────────────────────────────────
+  // 미니앱은 프론트엔드 네트워크가 통째로 막혀 Supabase 에 닿을 길이 없다. 그래서 같은 시트를
+  // 쓰되 **바깥이 필요한 것은 전부 끈다** — 탭(겨룰 상대가 없다)·이름칸(보낼 데가 없다)·
+  // 15초 새로고침(받아올 게 없다)·못 보낸 기록 재전송.
+  // ★ 저장 키는 웹판과 똑같이 둔다. 한 기기에서 둘을 오가도 기록이 어긋나지 않게.
+  function openMine(){
+    $('rankTitle').textContent = t('mine');
+    $('rankTabs').style.display = 'none';
+    $('rankHow').textContent = '';
+    document.querySelector('.nickrow').style.display = 'none';
+    $('rankBack').textContent = t('pick');
+
+    var n = cleared(), max = STAGES.length, eb = endlessBest();
+    $('rankMine').textContent = t('mineStage', { n: n, max: max });
+    $('rankList').textContent = '';
+    // 최종판은 본편을 다 깨야 열린다 — 열리기 전엔 '기록 없음' 이 아니라 '잠김' 이 맞다.
+    $('rankMsg').textContent = (n < max) ? t('mineLocked', { max: max })
+                             : eb ? t('mineScore', { n: eb.toLocaleString() })   // 게임 전체가 천 단위를 끊어 쓴다
+                                  : t('mineScoreNone');
+
+    $('rankSheet').classList.add('on');
+    RANK.box = $('rankSheet');
+  }
+
   $('rankBtn').addEventListener('click', openRank);
   // 보기 전환 — 타이머를 다시 깔지 않는다. loadBoard 가 그 자리에서 새 게임 키로 받아 온다.
   function setView(v){
@@ -3075,7 +3334,7 @@
   }
 
   // ── 판 시작·끝 ────────────────────────────────────────────────
-  // resume = { log, undoLeft, usedUndo } — 둔 수를 다시 두어 판을 되살린다.
+  // resume = { log, undoLeft, usedUndo, old } — 둔 수를 다시 두어 판을 되살린다.
   function startRound(idx, seed, resume){
     if(idx === undefined) idx = stageIdx;
     if(idx !== END_I && (idx < 0 || idx >= STAGES.length)) return;
@@ -3094,7 +3353,7 @@
     // 12-20 에 실제로 그렇게 만들어 놓고 띄워 보고서야 알았다. resume 이 있으면 늘 세운다.
     if(resume){
       var log = resume.log || [];
-      var re = log.length ? replayInto(G, log) : { born: 0, fired: 0, barren: 0 };
+      var re = log.length ? replayInto(G, log, resume.old) : { born: 0, fired: 0, barren: 0 };
       if(re){
         moveLog = log.slice();
         STAT.born = re.born; STAT.fired = re.fired; STAT.barren = re.barren;
@@ -3115,6 +3374,7 @@
     $('overSheet').classList.remove('on');
     $('introSheet').classList.remove('on');
     paused = false; shuffling = false;
+    armIdle();
   }
   function endRound(){
     if(overShown) return;
@@ -3213,12 +3473,12 @@
   // 영영 안 풀리는 판(측정상 150 중 1)에서 스스로 빠져나갈 길. 늘 새 시드다.
   $('newBtn').addEventListener('click', function(){ startRound(stageIdx); });
   $('undoBtn').addEventListener('click', doUndo);
-  $('hintBtn').addEventListener('click', showHint);
+  $('hintBtn').addEventListener('click', function(){ armIdle(); showHint(); });
   $('resumeBtn').addEventListener('click', function(){
     var r = loadResume();
     if(!r) { paintStages(); return; }
     sfx.pick();
-    startRound(r.i, r.seed, { log: r.log, undoLeft: r.u, usedUndo: !!r.uu });
+    startRound(r.i, r.seed, { log: r.log, undoLeft: r.u, usedUndo: !!r.uu, old: !r.v });
   });
   // 탭을 떠날 때도 남긴다 — '판 고르기' 를 눌러 나가는 것만 이탈이 아니다.
   // pagehide 는 모바일에서 안 올 때가 있어 visibilitychange 를 같이 쓴다.
@@ -3259,7 +3519,7 @@
     $('stMovesLab').textContent = t('moves');
     $('stChainLab').textContent = t('chain');
     $('stSpecLab').textContent = t('spec');
-    $('rankBtn').textContent = t('rank');   // 홈에 늘 보이는 버튼이다 — 여기서 안 덮으면 빈 칸이 된다
+    $('rankBtn').textContent = t(MINI ? 'mine' : 'rank');   // 홈에 늘 보이는 버튼이다 — 여기서 안 덮으면 빈 칸이 된다
     // ★ 랭킹 탭 둘도 처음부터 빈 요소다 — 정적 검사는 '한글이 든 요소' 만 보므로 못 잡는다.
     // 12-18 에 랭킹 버튼이 빈 칸으로 배포될 뻔한 그 덫과 같은 자리다. 여기서 한 번 덮어 둔다.
     $('rankTabA').textContent = t('rankTabStage');
@@ -3270,7 +3530,10 @@
     $('shuf').firstChild.nodeValue = t('shuffling');   // 숨어 있어도 초기값이 한글이면 안 된다
     $('quitBtn').setAttribute('aria-label', t('pick'));
     $('foot').firstChild.nodeValue = t('foot') + ' \u00b7 ';
-    $('hubLink').textContent = t('hub');
+    // ★ 미니앱에서는 바깥을 가리키는 <a> 가 **외부 브라우저로 튄다**(피클 확인, 12-22).
+    // 게임 밖으로 끌려 나가는 꼴이라 링크 자체를 치운다. 꼬리말 문구는 그대로 남긴다.
+    if(MINI) $('hubLink').style.display = 'none';
+    else $('hubLink').textContent = t('hub');
     document.documentElement.lang = lang;
   }
 
